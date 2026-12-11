@@ -290,6 +290,14 @@ const toEn=s=>String(s).replace(/[۰-۹]/g,d=>FA.indexOf(d)).replace(/[٠-٩]/g,
 const faNum=n=>Number(n||0).toLocaleString('fa-IR');
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
+/* ---------- تنظیمات JSONBin (ذخیره‌سازی ابری آگهی‌ها) ---------- */
+const JSONBIN_KEY='__JSONBIN_KEY__';   // کلید Master یا Access از jsonbin.io
+const JSONBIN_BIN='__JSONBIN_BIN__';   // شناسهٔ Bin که ساختارش {"ads":[]} است
+const JSONBIN_MODE='master';           // 'master' برای Master Key، 'access' برای Access Key
+const JSONBIN_URL='https://api.jsonbin.io/v3/b/'+JSONBIN_BIN;
+const STORAGE_OK=!!JSONBIN_KEY&&!!JSONBIN_BIN&&!JSONBIN_KEY.startsWith('__')&&!JSONBIN_BIN.startsWith('__');
+const binHeader=()=>JSONBIN_MODE==='access'?{'X-Access-Key':JSONBIN_KEY}:{'X-Master-Key':JSONBIN_KEY};
+
 const CATS=[
   {id:'all',label:'همه',icon:'i-grid'},
   {id:'vehicles',label:'خودرو',icon:'i-car'},
@@ -318,7 +326,12 @@ let userAds=load('ds_ads',[]);
 let extraViews=load('ds_views',{});
 const state={cat:'all',q:'',list:[],idx:0,timer:null,counted:false};
 
-const allAds=()=>[...userAds,...SAMPLE].sort((a,b)=>b.created-a.created);
+let remoteAds=null;   // آگهی‌های دریافتی از JSONBin
+let storageFailed=false;
+const allAds=()=>{
+  if(STORAGE_OK)return [...(remoteAds||userAds)].sort((a,b)=>b.created-a.created);
+  return [...userAds,...SAMPLE].sort((a,b)=>b.created-a.created);
+};
 const viewsOf=a=>(a.views||0)+(extraViews[a.id]||0);
 
 function timeAgo(t){
@@ -370,7 +383,7 @@ function renderGrid(){
         </div>
       </div>
     </article>`).join(''):
-    `<div class="empty"><svg class="icon"><use href="#i-search"/></svg><div>آگهی‌ای با این مشخصات پیدا نشد.</div></div>`;
+    `<div class="empty"><svg class="icon"><use href="#i-search"/></svg><div>${STORAGE_OK&&remoteAds&&!remoteAds.length?'هنوز آگهی‌ای ثبت نشده؛ اولین نفر باش!':'آگهی‌ای با این مشخصات پیدا نشد.'}</div></div>`;
 }
 
 /* ---------- story ---------- */
@@ -429,13 +442,52 @@ function submitAd(){
   const phone=$('#fPhone').value.trim();
   const desc=$('#fDesc').value.trim()||'بدون توضیح';
   if(!title||!phone){toast('عنوان و شماره تماس الزامی است');return}
-  userAds.unshift({id:'u'+Date.now(),cat,title,price,phone,desc,views:0,created:Date.now(),badge:'new'});
-  save('ds_ads',userAds);
+  const ad={id:'u'+Date.now(),cat,title,price,phone,desc,views:0,created:Date.now(),badge:'new'};
   closeModal();
   ['fTitle','fPrice','fPhone','fDesc'].forEach(i=>$('#'+i).value='');
-  renderGrid();renderStories();
-  toast('آگهی با موفقیت ثبت شد');
+  if(STORAGE_OK){
+    (remoteAds=remoteAds||[]).unshift(ad);
+    renderGrid();renderStories();
+    toast('در حال ذخیره…');
+    saveAds().then(ok=>toast(ok?'آگهی با موفقیت ثبت شد':'ذخیره نشد؛ اتصال را بررسی کن'));
+  }else{
+    userAds.unshift(ad);
+    save('ds_ads',userAds);
+    renderGrid();renderStories();
+    toast('آگهی ذخیره شد (حالت محلی)');
+  }
 }
+async function saveAds(){
+  try{
+    const res=await fetch(JSONBIN_URL,{
+      method:'PUT',
+      headers:Object.assign({'Content-Type':'application/json'},binHeader()),
+      body:JSON.stringify({ads:remoteAds||[]})
+    });
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    save('ds_ads',remoteAds);
+    return true;
+  }catch(e){return false}
+}
+async function loadAds(){
+  if(!STORAGE_OK){renderAll();return}
+  try{
+    const res=await fetch(JSONBIN_URL+'/latest',{headers:binHeader()});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=await res.json();
+    const rec=data&&data.record;
+    remoteAds=Array.isArray(rec&&rec.ads)?rec.ads:[];
+    userAds=remoteAds.slice();
+    save('ds_ads',userAds);
+    storageFailed=false;
+  }catch(e){
+    storageFailed=true;
+    userAds=load('ds_ads',[]);
+    toast('اتصال به فضای ذخیره برقرار نشد؛ آگهی‌ها آفلاین نمایش داده می‌شوند');
+  }
+  renderAll();
+}
+function renderAll(){renderChips();renderStories();renderGrid()}
 
 /* ---------- share / toast / theme ---------- */
 function shareEitaa(text){
@@ -524,9 +576,8 @@ document.addEventListener('keydown',e=>{
 /* ---------- init ---------- */
 $('#fCat').innerHTML=CATS.filter(c=>c.id!=='all').map(c=>`<option value="${c.id}">${c.label}</option>`).join('');
 applyTheme(load('ds_theme','dark'));
-renderChips();
-renderStories();
-renderGrid();
+renderAll();
+loadAds();
 </script>
 </body>
 </html>
