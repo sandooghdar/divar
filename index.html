@@ -581,18 +581,19 @@ async function shareAd(a){
   const s=remoteSettings||{};
   const link=location.origin+location.pathname;
   const text='📢 '+a.title+'\n💰 '+a.price+'\n\n'+a.desc+'\n\n🔗 مشاهده و تماس:\n'+link;
-  if(s.eitaaToken&&s.eitaaChatId){
+  const attempts=[];
+  if(s.relayUrl&&s.eitaaChatId)attempts.push({url:s.relayUrl.replace(/\/+$/,'')+'/send',body:{chat_id:s.eitaaChatId,text}});
+  if(s.eitaaToken&&s.eitaaChatId)attempts.push({url:'https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',body:{chat_id:s.eitaaChatId,text}});
+  if(attempts.length){
     toast('در حال ارسال به ایتا…');
-    try{
-      const r=await fetch('https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({chat_id:s.eitaaChatId,text})
-      });
-      const d=await r.json().catch(()=>null);
-      if(r.ok&&d&&d.ok===true){toast('آگهی به کانال/گروه ارسال شد');return}
-      toast('ارسال مستقیم ناموفق بود؛ توکن و شناسه را در پنل بررسی کن');
-    }catch(e){toast('ارسال مستقیم ممکن نشد؛ پنجرهٔ اشتراک باز شد')}
+    for(const at of attempts){
+      try{
+        const r=await fetch(at.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(at.body)});
+        const d=await r.json().catch(()=>null);
+        if(r.ok&&d&&d.ok===true){toast('آگهی به کانال/گروه ارسال شد');return}
+      }catch(e){/* تلاش بعدی */}
+    }
+    toast('ارسال مستقیم ممکن نشد؛ پنجرهٔ اشتراک باز شد');
   }
   shareEitaa(a.title+' — '+a.price);
 }

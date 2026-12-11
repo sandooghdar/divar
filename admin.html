@@ -186,6 +186,9 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
       <div class="hint">با این دو فیلد، دکمهٔ اشتراک هر آگهی آن را مستقیم در کانال یا گروه شما منتشر می‌کند. برای این کار در eitaayar.ir ثبت‌نام کنید، توکن API را بگیرید و ربات ایتایار (@sender) را به‌عنوان مدیر به کانال یا گروه اضافه کنید؛ شناسهٔ کانال را هم از پنل ایتایار بردارید.</div>
       <div class="frow"><label>توکن API ایتایار</label><input id="sEitaaToken" dir="ltr" style="text-align:left" placeholder="123456:AAF..."></div>
       <div class="frow"><label>شناسهٔ کانال یا گروه (chat_id)</label><input id="sEitaaChat" dir="ltr" style="text-align:left" placeholder="@mychannel یا 279058397"></div>
+      <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>رلهٔ ارسال (برای رفع محدودیت مرورگر)</h2>
+      <div class="hint">مرورگرها به‌طور مستقیم به سرور ایتایار وصل نمی‌شوند؛ یک Worker رایگان در Cloudflare این مسیر را باز می‌کند و توکن را هم فقط داخل خودش نگه می‌دارد. کد آماده‌اش را تورا می‌دهد؛ بعد از راه‌اندازی، آدرس Worker را همین‌جا بگذار. اگر این فیلد پر باشد، ارسال از راه رله انجام می‌شود.</div>
+      <div class="frow"><label>آدرس رلهٔ ایتا (Worker)</label><input id="sRelay" dir="ltr" style="text-align:left" placeholder="https://divar-relay.xxx.workers.dev"></div>
       <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 3.5 3.5L16 13l4 4.5"/></svg>عکس آگهی‌ها</h2>
       <div class="hint">اگر کلید imgbb را وارد کنید، عکس‌ها در imgbb (میزبان رایگان تصویر) آپلود و فقط آدرسشان در فضای ذخیرهٔ آگهی‌ها ذخیره می‌شود؛ بهترین حالت است. بدون کلید، عکس فشرده داخل خود رکورد آگهی ذخیره می‌شود که جایش محدود است. کلید رایگان imgbb از api.imgbb.com گرفته می‌شود.</div>
       <div class="frow"><label>کلید API تصویر (imgbb)</label><input id="sImgbb" dir="ltr" style="text-align:left" placeholder="imgbb API key"></div>
@@ -363,6 +366,7 @@ function renderSettings(){
   $('#sWelcome').value=rec.settings.welcome||'';
   $('#sEitaaToken').value=rec.settings.eitaaToken||'';
   $('#sEitaaChat').value=rec.settings.eitaaChatId||'';
+  $('#sRelay').value=rec.settings.relayUrl||'';
   $('#sImgbb').value=rec.settings.imgbbKey||'';
   $('#sAutoPost').checked=!!rec.settings.autoPost;
 }
@@ -445,19 +449,21 @@ function adText(a){
 }
 async function eitaaSend(text){
   const s=rec.settings;
-  if(!s.eitaaToken||!s.eitaaChatId)return{ok:false,reason:'توکن یا شناسهٔ کانال در تنظیمات نیست'};
-  try{
-    const r=await fetch('https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({chat_id:s.eitaaChatId,text})
-    });
-    const d=await r.json().catch(()=>null);
-    if(r.ok&&d&&d.ok===true)return{ok:true};
-    return{ok:false,reason:d&&d.description?d.description:'پاسخ ایتایار ناموفق بود (کد '+r.status+')'};
-  }catch(e){
-    return{ok:false,reason:'اتصال به ایتایار از مرورگر برقرار نشد'};
+  if(!s.eitaaChatId)return{ok:false,reason:'شناسهٔ کانال در تنظیمات نیست'};
+  const attempts=[];
+  if(s.relayUrl)attempts.push({url:s.relayUrl.replace(/\/+$/,'')+'/send',body:{chat_id:s.eitaaChatId,text}});
+  if(s.eitaaToken)attempts.push({url:'https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',body:{chat_id:s.eitaaChatId,text}});
+  if(!attempts.length)return{ok:false,reason:'نه رله تعیین شده نه توکن ایتایار'};
+  let last='اتصال برقرار نشد';
+  for(const at of attempts){
+    try{
+      const r=await fetch(at.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(at.body)});
+      const d=await r.json().catch(()=>null);
+      if(r.ok&&d&&d.ok===true)return{ok:true};
+      last=d&&d.description?d.description:'پاسخ ناموفق (کد '+r.status+')';
+    }catch(e){last='اتصال به سرور ارسال برقرار نشد'}
   }
+  return{ok:false,reason:last};
 }
 $('#testSend').addEventListener('click',async()=>{
   toast('در حال ارسال…');
@@ -472,6 +478,7 @@ $('#saveSet').addEventListener('click',async()=>{
   rec.settings.welcome=$('#sWelcome').value.trim();
   rec.settings.eitaaToken=$('#sEitaaToken').value.trim();
   rec.settings.eitaaChatId=$('#sEitaaChat').value.trim();
+  rec.settings.relayUrl=$('#sRelay').value.trim();
   rec.settings.imgbbKey=$('#sImgbb').value.trim();
   rec.settings.autoPost=$('#sAutoPost').checked;
   try{await putRec();toast('تنظیمات ذخیره شد')}catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
