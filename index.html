@@ -291,8 +291,8 @@ const faNum=n=>Number(n||0).toLocaleString('fa-IR');
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
 /* ---------- تنظیمات JSONBin (ذخیره‌سازی ابری آگهی‌ها) ---------- */
-const JSONBIN_KEY='__JSONBIN_KEY__';   // کلید Master یا Access از jsonbin.io
-const JSONBIN_BIN='__JSONBIN_BIN__';   // شناسهٔ Bin که ساختارش {"ads":[]} است
+const JSONBIN_KEY='$2a$10$hczkBlMuKNZWA7/Cz7kGe.pbNzs2dCC/.F5i.QYiDOE1MJe57jnJW'; // کلید Master یا Access از jsonbin.io
+const JSONBIN_BIN='6b1bc1ee9ae09061bba726a4';   // شناسهٔ Bin که ساختارش {"ads":[],"settings":{}} است
 const JSONBIN_MODE='master';           // 'master' برای Master Key، 'access' برای Access Key
 const JSONBIN_URL='https://api.jsonbin.io/v3/b/'+JSONBIN_BIN;
 const STORAGE_OK=!!JSONBIN_KEY&&!!JSONBIN_BIN&&!JSONBIN_KEY.startsWith('__')&&!JSONBIN_BIN.startsWith('__');
@@ -327,11 +327,15 @@ let extraViews=load('ds_views',{});
 const state={cat:'all',q:'',list:[],idx:0,timer:null,counted:false};
 
 let remoteAds=null;   // آگهی‌های دریافتی از JSONBin
+let remoteSettings={}; // تنظیمات سایت از JSONBin
+let myPending=[];     // آگهی‌های در انتظار تایید که همین مرورگر ثبت کرده
 let storageFailed=false;
+const isPublic=a=>!a.status||a.status==='approved';   // آگهی بدون وضعیت = تاییدشده
 const allAds=()=>{
-  if(STORAGE_OK)return [...(remoteAds||userAds)].sort((a,b)=>b.created-a.created);
+  if(STORAGE_OK)return [...(remoteAds||userAds)].filter(isPublic).sort((a,b)=>b.created-a.created);
   return [...userAds,...SAMPLE].sort((a,b)=>b.created-a.created);
 };
+const visibleAds=()=>[...allAds(),...myPending].sort((a,b)=>b.created-a.created);
 const viewsOf=a=>(a.views||0)+(extraViews[a.id]||0);
 
 function timeAgo(t){
@@ -344,6 +348,7 @@ function timeAgo(t){
 }
 function badgeHtml(a){
   let h='';
+  if(a.status==='pending')h+='<span class="badge soft"><svg class="icon"><use href="#i-clock"/></svg>در انتظار تایید</span>';
   if(a.badge==='urgent')h+='<span class="badge gold"><svg class="icon"><use href="#i-bolt"/></svg>فوری</span>';
   if(a.badge==='new')h+='<span class="badge teal">جدید</span>';
   if(a.sample)h+='<span class="badge soft">نمونه</span>';
@@ -357,14 +362,14 @@ function renderChips(){
   ).join('');
 }
 function renderStories(){
-  const top=[...allAds()].sort((a,b)=>viewsOf(b)-viewsOf(a)).slice(0,8);
+  const top=[...visibleAds()].sort((a,b)=>viewsOf(b)-viewsOf(a)).slice(0,8);
   $('#stories').innerHTML=top.map(a=>
     `<button class="story" data-id="${a.id}"><div class="story-ring"><div class="story-inner"><svg class="icon"><use href="#${catOf(a.cat).icon}"/></svg></div></div><b>${esc(a.title)}</b></button>`
   ).join('');
 }
 function renderGrid(){
   const q=state.q.trim();
-  const list=allAds().filter(a=>
+  const list=visibleAds().filter(a=>
     (state.cat==='all'||a.cat===state.cat)&&
     (!q||(a.title+' '+a.desc+' '+catOf(a.cat).label).includes(q))
   );
@@ -388,7 +393,7 @@ function renderGrid(){
 
 /* ---------- story ---------- */
 function openStory(id){
-  state.list=allAds();
+  state.list=visibleAds();
   state.idx=Math.max(0,state.list.findIndex(a=>a.id===id));
   state.counted=false;
   $('#storyOv').classList.add('show');
@@ -443,13 +448,15 @@ function submitAd(){
   const desc=$('#fDesc').value.trim()||'بدون توضیح';
   if(!title||!phone){toast('عنوان و شماره تماس الزامی است');return}
   const ad={id:'u'+Date.now(),cat,title,price,phone,desc,views:0,created:Date.now(),badge:'new'};
+  if(STORAGE_OK)ad.status='pending';   // در حالت ابری، آگهی پس از تایید مدیر نمایش داده می‌شود
   closeModal();
   ['fTitle','fPrice','fPhone','fDesc'].forEach(i=>$('#'+i).value='');
   if(STORAGE_OK){
     (remoteAds=remoteAds||[]).unshift(ad);
+    myPending.unshift(ad);
     renderGrid();renderStories();
     toast('در حال ذخیره…');
-    saveAds().then(ok=>toast(ok?'آگهی با موفقیت ثبت شد':'ذخیره نشد؛ اتصال را بررسی کن'));
+    saveAds().then(ok=>toast(ok?'آگهی ثبت شد و پس از تایید مدیر نمایش داده می‌شود':'ذخیره نشد؛ اتصال را بررسی کن'));
   }else{
     userAds.unshift(ad);
     save('ds_ads',userAds);
@@ -462,12 +469,19 @@ async function saveAds(){
     const res=await fetch(JSONBIN_URL,{
       method:'PUT',
       headers:Object.assign({'Content-Type':'application/json'},binHeader()),
-      body:JSON.stringify({ads:remoteAds||[]})
+      body:JSON.stringify({ads:remoteAds||[],settings:remoteSettings||{}})
     });
     if(!res.ok)throw new Error('HTTP '+res.status);
     save('ds_ads',remoteAds);
     return true;
   }catch(e){return false}
+}
+function applySettings(){
+  const s=remoteSettings||{};
+  if(s.siteTitle){
+    const t=document.querySelector('.logo b');if(t)t.textContent=s.siteTitle;
+    document.title=s.siteTitle;
+  }
 }
 async function loadAds(){
   if(!STORAGE_OK){renderAll();return}
@@ -477,9 +491,11 @@ async function loadAds(){
     const data=await res.json();
     const rec=data&&data.record;
     remoteAds=Array.isArray(rec&&rec.ads)?rec.ads:[];
+    remoteSettings=(rec&&rec.settings&&typeof rec.settings==='object')?rec.settings:{};
     userAds=remoteAds.slice();
     save('ds_ads',userAds);
     storageFailed=false;
+    applySettings();
   }catch(e){
     storageFailed=true;
     userAds=load('ds_ads',[]);
