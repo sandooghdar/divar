@@ -182,6 +182,7 @@ footer small{font-size:11px;opacity:.75}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.4-4.4"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 8h11M15 4.5 18.5 8 15 11.5"/><path d="M17 16H6M9 12.5 5.5 16 9 19.5"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
@@ -322,6 +323,8 @@ const CATS=[
   {id:'digital',label:'کالای دیجیتال',icon:'i-device'},
   {id:'business',label:'کسب‌وکار',icon:'i-store'},
   {id:'jobs',label:'استخدام',icon:'i-brief'},
+  {id:'needs',label:'نیازمندها',icon:'i-search'},
+  {id:'barter',label:'معاوضه',icon:'i-swap'},
   {id:'other',label:'متفرقه',icon:'i-box'},
 ];
 const catOf=id=>CATS.find(c=>c.id===id)||CATS[CATS.length-1];
@@ -334,6 +337,8 @@ const SAMPLE=[
   {id:'s4',cat:'jobs',title:'استخدام منشی فروشگاه',price:'توافقی',phone:'۰۹۱۲۴۴۴۴۴۴۴',desc:'تمام وقت، منطقهٔ مرکزی، دارای بیمه.',views:540,created:now-6*DAY,badge:'',sample:true},
   {id:'s5',cat:'business',title:'کافهٔ دنج با موقعیت عالی',price:'۸۰۰٬۰۰۰٬۰۰۰ تومان',phone:'۰۹۱۲۵۵۵۵۵۵۵',desc:'در حال فعالیت، مشتری ثابت، تحویل فوری.',views:390,created:now-9*DAY,badge:'',sample:true},
   {id:'s6',cat:'other',title:'دوچرخهٔ کوهستان سایز ۲۶',price:'۱۲٬۰۰۰٬۰۰۰ تومان',phone:'۰۹۱۲۶۶۶۶۶۶۶',desc:'کم‌استفاده و سالم، همراه کلاه و قفل.',views:150,created:now-12*DAY,badge:'',sample:true},
+  {id:'s7',cat:'needs',title:'دنبال یک باغچهٔ کوچک برای اجاره',price:'توافقی',phone:'۰۹۱۲۷۷۷۷۷۷۷',desc:'برای کاشت سبزی و صیفی، حوالی روستا، حتی نیم‌پر.',views:75,created:now-3*DAY,badge:'',sample:true},
+  {id:'s8',cat:'barter',title:'معاوضه گوسفند با فصل گندم',price:'معاوضه',phone:'۰۹۱۲۸۸۸۸۸۸۸۸',desc:'دو رأس گوسفند در برابر کمک در برداشت گندم.',views:60,created:now-5*DAY,badge:'',sample:true},
 ];
 
 function load(k,f){try{const v=JSON.parse(localStorage.getItem(k));return v==null?f:v}catch(e){return f}}
@@ -369,8 +374,16 @@ function badgeHtml(a){
   if(a.status==='pending')h+='<span class="badge soft"><svg class="icon"><use href="#i-clock"/></svg>در انتظار تایید</span>';
   if(a.badge==='urgent')h+='<span class="badge gold"><svg class="icon"><use href="#i-bolt"/></svg>فوری</span>';
   if(a.badge==='new')h+='<span class="badge teal">جدید</span>';
+  if(a.cat==='needs')h+='<span class="badge soft"><svg class="icon"><use href="#i-search"/></svg>دنبالش هستم</span>';
+  if(activeSeller(a))h+='<span class="badge teal"><svg class="icon"><use href="#i-check"/></svg>فروشندهٔ فعال</span>';
   if(a.sample)h+='<span class="badge soft">نمونه</span>';
   return h;
+}
+/* فروشندهٔ فعال: کسی که دو آگهی تاییدشده یا بیشتر با همین شماره دارد */
+function activeSeller(a){
+  if(a.sample||!a.phone)return false;
+  const p=toEn(a.phone);
+  return allAds().filter(x=>!x.sample&&toEn(x.phone||'')===p).length>=2;
 }
 
 /* ---------- render ---------- */
