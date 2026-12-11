@@ -182,6 +182,13 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
       <div class="frow"><label>عنوان سایت (نام نمایشی در هدر)</label><input id="sTitle" placeholder="دیوار شهر"></div>
       <div class="frow"><label>آدرس کانال ایتا (برای دکمه اشتراک‌گذاری)</label><input id="sEitaa" placeholder="https://eitaa.com/نام‌کانال" dir="ltr" style="text-align:left"></div>
       <div class="frow"><label>پیام خوش‌آمد کانال (در صورت نیاز بعداً استفاده می‌شود)</label><textarea id="sWelcome" rows="3" placeholder="به دیوار شهر خوش آمدید…"></textarea></div>
+      <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="m22 2-7 7"/><path d="m11 13-7 7"/><path d="M22 2h-6l-4 8 4 4 8-4V2z"/></svg>ارسال مستقیم آگهی به ایتا</h2>
+      <div class="hint">با این دو فیلد، دکمهٔ اشتراک هر آگهی آن را مستقیم در کانال یا گروه شما منتشر می‌کند. برای این کار در eitaayar.ir ثبت‌نام کنید، توکن API را بگیرید و ربات ایتایار (@sender) را به‌عنوان مدیر به کانال یا گروه اضافه کنید؛ شناسهٔ کانال را هم از پنل ایتایار بردارید.</div>
+      <div class="frow"><label>توکن API ایتایار</label><input id="sEitaaToken" dir="ltr" style="text-align:left" placeholder="123456:AAF..."></div>
+      <div class="frow"><label>شناسهٔ کانال یا گروه (chat_id)</label><input id="sEitaaChat" dir="ltr" style="text-align:left" placeholder="@mychannel یا 279058397"></div>
+      <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 3.5 3.5L16 13l4 4.5"/></svg>عکس آگهی‌ها</h2>
+      <div class="hint">اگر کلید imgbb را وارد کنید، عکس‌ها در imgbb (میزبان رایگان تصویر) آپلود و فقط آدرسشان در فضای ذخیرهٔ آگهی‌ها ذخیره می‌شود؛ بهترین حالت است. بدون کلید، عکس فشرده داخل خود رکورد آگهی ذخیره می‌شود که جایش محدود است. کلید رایگان imgbb از api.imgbb.com گرفته می‌شود.</div>
+      <div class="frow"><label>کلید API تصویر (imgbb)</label><input id="sImgbb" dir="ltr" style="text-align:left" placeholder="imgbb API key"></div>
       <button class="btn btn-primary" id="saveSet">ذخیره تنظیمات</button>
       <div class="hint">پس از ذخیره، سایت اصلی با بارگذاری دوبارهٔ صفحه این تنظیمات را می‌خواند.</div>
     </div>
@@ -347,6 +354,9 @@ function renderSettings(){
   $('#sTitle').value=rec.settings.siteTitle||'';
   $('#sEitaa').value=rec.settings.eitaaUrl||'';
   $('#sWelcome').value=rec.settings.welcome||'';
+  $('#sEitaaToken').value=rec.settings.eitaaToken||'';
+  $('#sEitaaChat').value=rec.settings.eitaaChatId||'';
+  $('#sImgbb').value=rec.settings.imgbbKey||'';
 }
 
 /* ---------- actions ---------- */
@@ -413,6 +423,9 @@ $('#saveSet').addEventListener('click',async()=>{
   rec.settings.siteTitle=$('#sTitle').value.trim();
   rec.settings.eitaaUrl=$('#sEitaa').value.trim();
   rec.settings.welcome=$('#sWelcome').value.trim();
+  rec.settings.eitaaToken=$('#sEitaaToken').value.trim();
+  rec.settings.eitaaChatId=$('#sEitaaChat').value.trim();
+  rec.settings.imgbbKey=$('#sImgbb').value.trim();
   try{await putRec();toast('تنظیمات ذخیره شد')}catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
 });
 

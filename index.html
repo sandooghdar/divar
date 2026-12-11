@@ -80,6 +80,12 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 44px}
 .card:hover{transform:translateY(-4px);border-color:var(--accent)}
 .thumb{height:116px;background:var(--surface2);display:grid;place-items:center;color:var(--accent);position:relative}
 .thumb>.icon{width:42px;height:42px;stroke-width:1.5;opacity:.9}
+.thumb>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sv-photo{width:100%;max-height:280px;object-fit:cover;border-radius:14px;margin-bottom:12px;display:none}
+.sv-photo.show{display:block}
+.photo-field{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.photo-prev{width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--line);display:none}
+.photo-prev.show{display:block}
 .badges{position:absolute;top:10px;inset-inline-start:10px;display:flex;gap:6px}
 .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;display:inline-flex;align-items:center;gap:4px}
 .badge .icon{width:11px;height:11px;stroke-width:2.2}
@@ -192,6 +198,7 @@ footer small{font-size:11px;opacity:.75}
 <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13.5h5.5L11 21l8-10.5h-5.5L13 3z"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.3 2.3 4.7-5"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 3.5 3.5L16 13l4 4.5"/></symbol>
 <symbol id="i-building" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 8.5h2M13 8.5h2M9 12h2M13 12h2M9 15.5h2M13 15.5h2"/></symbol>
 <symbol id="i-chr" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></symbol>
 <symbol id="i-chl" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
@@ -239,6 +246,7 @@ footer small{font-size:11px;opacity:.75}
       <button class="icon-btn" id="svClose" aria-label="بستن"><svg class="icon"><use href="#i-x"/></svg></button>
     </div>
     <div class="sv-body">
+      <img class="sv-photo" id="svImg" alt="">
       <div class="sv-icon"><svg class="icon"><use id="svIconUse" href="#i-box"/></svg></div>
       <div class="sv-title" id="svTitle"></div>
       <div class="sv-desc" id="svDesc"></div>
@@ -265,6 +273,14 @@ footer small{font-size:11px;opacity:.75}
     <div class="field"><label>قیمت</label><input id="fPrice" placeholder="مثلاً: ۲۵۰ میلیون تومان (خالی = توافقی)"></div>
     <div class="field"><label>شماره تماس *</label><input id="fPhone" inputmode="tel" placeholder="۰۹۱۲ ۳۴۵ ۶۷۸۹"></div>
     <div class="field"><label>توضیحات</label><textarea id="fDesc" placeholder="چند جمله دربارهٔ آگهی‌ات بنویس…"></textarea></div>
+    <div class="field"><label>عکس آگهی (اختیاری)</label>
+      <div class="photo-field">
+        <button class="btn btn-ghost" id="photoBtn" type="button"><svg class="icon"><use href="#i-image"/></svg>انتخاب عکس</button>
+        <img class="photo-prev" id="photoPrev" alt="">
+        <button class="btn btn-ghost" id="photoDel" type="button" hidden>حذف عکس</button>
+      </div>
+      <input type="file" id="fPhoto" accept="image/*" hidden>
+    </div>
     <div class="m-foot">
       <button class="btn btn-ghost" id="mCancel">انصراف</button>
       <button class="btn btn-primary" id="mSave"><svg class="icon"><use href="#i-check"/></svg>ثبت آگهی</button>
@@ -376,7 +392,7 @@ function renderGrid(){
   $('#count').textContent=faNum(list.length)+' آگهی';
   $('#grid').innerHTML=list.length?list.map(a=>`
     <article class="card" data-id="${a.id}">
-      <div class="thumb"><svg class="icon"><use href="#${catOf(a.cat).icon}"/></svg><div class="badges">${badgeHtml(a)}</div></div>
+      <div class="thumb">${a.image?`<img src="${esc(a.image)}" alt="" loading="lazy">`:''}<svg class="icon"><use href="#${catOf(a.cat).icon}"/></svg><div class="badges">${badgeHtml(a)}</div></div>
       <div class="cbody">
         <h3>${esc(a.title)}</h3>
         <div class="cmeta">${esc(a.desc)}</div>
@@ -384,6 +400,7 @@ function renderGrid(){
         <div class="cfoot">
           <span class="stat"><svg class="icon"><use href="#i-eye"/></svg>${faNum(viewsOf(a))}</span>
           <span class="stat"><svg class="icon"><use href="#i-clock"/></svg>${timeAgo(a.created)}</span>
+          <button class="call-btn share-btn" aria-label="اشتراک این آگهی در ایتا"><svg class="icon"><use href="#i-send"/></svg></button>
           <a class="call-btn" href="tel:${toEn(a.phone)}" aria-label="تماس"><svg class="icon"><use href="#i-phone"/></svg></a>
         </div>
       </div>
@@ -411,6 +428,8 @@ function showStory(){
   }
   $('#svCat').innerHTML=`<svg class="icon" style="width:14px;height:14px"><use href="#${catOf(a.cat).icon}"/></svg>${catOf(a.cat).label}${a.sample?' · نمونه':''}`;
   $('#svIconUse').setAttribute('href','#'+catOf(a.cat).icon);
+  const im=$('#svImg');
+  if(a.image){im.src=a.image;im.classList.add('show')}else{im.classList.remove('show');im.src=''}
   $('#svTitle').textContent=a.title;
   $('#svDesc').textContent=a.desc;
   $('#svPrice').textContent=a.price;
@@ -434,13 +453,42 @@ function closeStory(){
   document.body.style.overflow='';
 }
 
+/* ---------- photo ---------- */
+let photoData=null;
+function compressImage(src,cb){
+  const img=new Image();
+  img.onload=()=>{
+    const max=800,sc=Math.min(1,max/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(img.width*sc));
+    c.height=Math.max(1,Math.round(img.height*sc));
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    cb(c.toDataURL('image/jpeg',.72));
+  };
+  img.src=src;
+}
+function setPhoto(d){
+  photoData=d;
+  const p=$('#photoPrev');
+  if(d){p.src=d;p.classList.add('show');$('#photoDel').hidden=false}
+  else{p.classList.remove('show');p.src='';$('#photoDel').hidden=true;$('#fPhoto').value=''}
+}
+$('#photoBtn').addEventListener('click',()=>$('#fPhoto').click());
+$('#fPhoto').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>compressImage(rd.result,setPhoto);
+  rd.readAsDataURL(f);
+});
+$('#photoDel').addEventListener('click',()=>setPhoto(null));
+
 /* ---------- modal ---------- */
 function openModal(){
   $('#modalOv').classList.add('show');
   setTimeout(()=>$('#fTitle').focus(),50);
 }
-function closeModal(){$('#modalOv').classList.remove('show')}
-function submitAd(){
+function closeModal(){$('#modalOv').classList.remove('show');setPhoto(null)}
+async function submitAd(){
   const title=$('#fTitle').value.trim();
   const cat=$('#fCat').value;
   const price=$('#fPrice').value.trim()||'توافقی';
@@ -449,7 +497,24 @@ function submitAd(){
   if(!title||!phone){toast('عنوان و شماره تماس الزامی است');return}
   const ad={id:'u'+Date.now(),cat,title,price,phone,desc,views:0,created:Date.now(),badge:'new'};
   if(STORAGE_OK)ad.status='pending';   // در حالت ابری، آگهی پس از تایید مدیر نمایش داده می‌شود
+  if(photoData){
+    const key=(remoteSettings||{}).imgbbKey;
+    if(key){
+      toast('در حال آپلود عکس…');
+      try{
+        const fd=new FormData();
+        fd.append('image',photoData.split(',')[1]);
+        const r=await fetch('https://api.imgbb.com/1/upload?key='+encodeURIComponent(key),{method:'POST',body:fd});
+        const d=await r.json();
+        if(d&&d.data&&d.data.url)ad.image=d.data.url;
+        else throw new Error('upload');
+      }catch(e){ad.image=photoData}   // آپلود ناموفق: عکس فشرده داخل خود آگهی ذخیره می‌شود
+    }else{
+      ad.image=photoData;             // بدون کلید imgbb: عکس فشرده داخل رکورد آگهی
+    }
+  }
   closeModal();
+  setPhoto(null);
   ['fTitle','fPrice','fPhone','fDesc'].forEach(i=>$('#'+i).value='');
   if(STORAGE_OK){
     (remoteAds=remoteAds||[]).unshift(ad);
@@ -506,6 +571,24 @@ async function loadAds(){
 function renderAll(){renderChips();renderStories();renderGrid()}
 
 /* ---------- share / toast / theme ---------- */
+async function shareAd(a){
+  const s=remoteSettings||{};
+  const link=location.origin+location.pathname;
+  const text='📢 '+a.title+'\n💰 '+a.price+'\n\n'+a.desc+'\n\n🔗 مشاهده و تماس:\n'+link;
+  if(s.eitaaToken&&s.eitaaChatId){
+    toast('در حال ارسال به ایتا…');
+    try{
+      const r=await fetch('https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({chat_id:s.eitaaChatId,text})
+      });
+      if(r.ok){toast('آگهی به کانال/گروه ارسال شد');return}
+      toast('ارسال ناموفق بود؛ توکن و شناسه را در پنل بررسی کن');
+    }catch(e){/* بدون دسترسی مستقیم: اشتراک معمولی */}
+  }
+  shareEitaa(a.title+' — '+a.price);
+}
 function shareEitaa(text){
   const url=encodeURIComponent(location.href);
   const t=encodeURIComponent(text||'آگهی‌های «دیوار شهر» را ببین');
@@ -538,6 +621,13 @@ $('#stories').addEventListener('click',e=>{
   const s=e.target.closest('.story');if(s)openStory(s.dataset.id);
 });
 $('#grid').addEventListener('click',e=>{
+  const sb=e.target.closest('.share-btn');
+  if(sb){
+    const card=sb.closest('.card');
+    const a=visibleAds().find(x=>x.id===card.dataset.id);
+    if(a)shareAd(a);
+    return;
+  }
   if(e.target.closest('.call-btn'))return;
   const card=e.target.closest('.card');
   if(card)openStory(card.dataset.id);
@@ -551,7 +641,7 @@ $('#svNext').addEventListener('click',()=>{if(state.idx<state.list.length-1){sta
 $('#svPrev').addEventListener('click',()=>{if(state.idx>0){state.idx--;showStory()}});
 $('#svShare').addEventListener('click',()=>{
   const a=state.list[state.idx];
-  if(a)shareEitaa(a.title+' — '+a.price+' | دیوار شهر');
+  if(a)shareAd(a);
 });
 $('#shareBtn').addEventListener('click',()=>shareEitaa());
 $('#newBtn').addEventListener('click',openModal);
