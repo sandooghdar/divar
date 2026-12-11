@@ -183,9 +183,14 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
       <div class="frow"><label>آدرس کانال ایتا (برای دکمه اشتراک‌گذاری)</label><input id="sEitaa" placeholder="https://eitaa.com/نام‌کانال" dir="ltr" style="text-align:left"></div>
       <div class="frow"><label>پیام خوش‌آمد کانال (در صورت نیاز بعداً استفاده می‌شود)</label><textarea id="sWelcome" rows="3" placeholder="به دیوار شهر خوش آمدید…"></textarea></div>
       <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="m22 2-7 7"/><path d="m11 13-7 7"/><path d="M22 2h-6l-4 8 4 4 8-4V2z"/></svg>ارسال مستقیم آگهی به ایتا</h2>
-      <div class="hint">با این دو فیلد، دکمهٔ اشتراک هر آگهی آن را مستقیم در کانال یا گروه شما منتشر می‌کند. راه ایتایار با تلگرام و بله فرق دارد: ربات جداگانه‌ای لازم نیست؛ در eitaayar.ir با حساب ایتا وارد شو، کانال یا گروهت را در همان پنل وصل کن، توکن API و شناسهٔ (chat_id) همان کانال را از پنل بردار و اینجا ذخیره کن. شناسه را بدون @ بگذار؛ همان عددی که بخش «کانال‌ها»ی پنل ایتایار کنار کانالت نشان می‌دهد. و مهم: ربات ایتایار (@sender) را هم به کانال یا گروهت اضافه کن و ادمینش کن؛ بدون این کار ارسال اصلاً ممکن نیست.</div>
+      <div class="hint">با این دو فیلد، دکمهٔ اشتراک هر آگهی آن را مستقیم در کانال یا گروه شما منتشر می‌کند. راه ایتایار با تلگرام و بله فرق دارد: ربات جداگانه‌ای لازم نیست؛ در eitaayar.ir با حساب ایتا وارد شو، کانال یا گروهت را در همان پنل وصل کن، توکن API و شناسهٔ (chat_id) همان کانال را از پنل بردار و اینجا ذخیره کن. شناسه را بدون @ بگذار؛ همان عددی که بخش «کانال‌ها»ی پنل ایتایار کنار کانالت نشان می‌دهد. و مهم: ربات ایتایار (@sender) را هم به کانال یا گروهت اضافه کن و ادمینش کن؛ بدون این کار ارسال اصلاً ممکن نیست. گروه‌ها @ ندارند؛ شناسهٔ گروه همان عددی است که بخش «گروه‌ها»ی پنل ایتایار کنار گروه نشان می‌دهد. اگر آگهی عکس داشته باشد، عکس هم با متد sendFile همراه کپشن به ایتا می‌رود.</div>
       <div class="frow"><label>توکن API ایتایار</label><input id="sEitaaToken" dir="ltr" style="text-align:left" placeholder="123456:AAF..."></div>
-      <div class="frow"><label>شناسهٔ کانال یا گروه (chat_id)</label><input id="sEitaaChat" dir="ltr" style="text-align:left" placeholder="@mychannel یا 279058397"></div>
+      <div class="frow"><label>شناسهٔ کانال (chat_id)</label><input id="sEitaaChat" dir="ltr" style="text-align:left" placeholder="@divar_meshkat یا 11324188"></div>
+      <div class="frow"><label>شناسهٔ گروه (chat_id)</label><input id="sEitaaGroup" dir="ltr" style="text-align:left" placeholder="عدد شناسه از بخش «گروه‌ها»ی پنل ایتایار — گروه @ ندارد"></div>
+      <div class="frow" style="display:flex;gap:18px;align-items:center">
+        <label style="margin:0;color:var(--text);font-size:13.5px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="sToChannel" style="width:auto">انتشار در کانال</label>
+        <label style="margin:0;color:var(--text);font-size:13.5px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="sToGroup" style="width:auto">انتشار در گروه</label>
+      </div>
       <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>رلهٔ ارسال (برای رفع محدودیت مرورگر)</h2>
       <div class="hint">مرورگرها به‌طور مستقیم به سرور ایتایار وصل نمی‌شوند؛ یک Worker رایگان در Cloudflare این مسیر را باز می‌کند و توکن را هم فقط داخل خودش نگه می‌دارد. کد آماده‌اش را تورا می‌دهد؛ بعد از راه‌اندازی، آدرس Worker را همین‌جا بگذار. اگر این فیلد پر باشد، ارسال از راه رله انجام می‌شود.</div>
       <div class="frow"><label>آدرس رلهٔ ایتا (Worker)</label><input id="sRelay" dir="ltr" style="text-align:left" placeholder="https://divar-relay.xxx.workers.dev"></div>
@@ -205,7 +210,8 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
       <div class="hint">این دکمه‌ها آدرس API ایتایار را مستقیم در یک تب جدید باز می‌کنند؛ مرورگر پاسخ خام سرور را نشان می‌دهد و محدودیتی در کار نیست. اگر «ok": true» دیدی آن مرحله سالم است؛ هر چیز دیگری خطای دقیق سرور است که می‌توانی متنش را کپی کنی. مرحلهٔ ۱ فقط توکن را می‌سنجد و مرحلهٔ ۲ شناسهٔ کانال و خود ارسال را. اگر مرحلهٔ ۲ «chat not found» داد، شناسهٔ ذخیره‌شده را سرور نمی‌شناسد: با مرحلهٔ ۳ و ۴ فرمت‌های دیگر شناسه را امتحان کن. شایع‌ترین علت‌ها: گذاشتن @ پشت عدد شناسه، بردن شناسه از جای دیگر به‌جای بخش «کانال‌ها»ی پنل ایتایار، یا ادمین‌نشدن ربات @sender در کانال.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-ghost" id="diagToken">۱. بررسی توکن (getMe)</button>
-        <button class="btn btn-ghost" id="diagSend">۲. آزمایش ارسال با دیدن پاسخ سرور</button>
+        <button class="btn btn-ghost" id="diagSend">۲. آزمایش ارسال به کانال</button>
+        <button class="btn btn-ghost" id="diagSendGroup">۵. آزمایش ارسال به گروه</button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button class="btn btn-ghost" id="diagNoAt">۳. آزمایش شناسه بدون @</button>
@@ -376,6 +382,9 @@ function renderSettings(){
   $('#sWelcome').value=rec.settings.welcome||'';
   $('#sEitaaToken').value=rec.settings.eitaaToken||'';
   $('#sEitaaChat').value=rec.settings.eitaaChatId||'';
+  $('#sEitaaGroup').value=rec.settings.eitaaGroupId||'';
+  $('#sToChannel').checked=rec.settings.eitaaToChannel!==undefined?!!rec.settings.eitaaToChannel:!!(rec.settings.eitaaChatId||'').trim();
+  $('#sToGroup').checked=!!rec.settings.eitaaToGroup;
   $('#sRelay').value=rec.settings.relayUrl||'';
   $('#sImgbb').value=rec.settings.imgbbKey||'';
   $('#sAutoPost').checked=!!rec.settings.autoPost;
@@ -403,7 +412,7 @@ document.addEventListener('click',async e=>{
       renderDash();renderAds();
       if(rec.settings.autoPost){
         toast('در حال انتشار در ایتا…');
-        const r=await eitaaSend(adText(a));
+        const r=await eitaaSend(adText(a),a.image);
         toast(r.ok?'آگهی در ایتا منتشر شد':'انتشار در ایتا ناموفق: '+r.reason);
       }
     }catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
@@ -474,14 +483,59 @@ function noCorsSend(token,chatId,text){
     }catch(e){res(false)}
   });
 }
-async function eitaaSend(text){
+/* گرفتن عکس آگهی به‌صورت Blob برای پیوست؛ اگر مرورگر اجازهٔ خواندن نداد null */
+async function fetchBlob(url){
+  try{const r=await fetch(url,{mode:'cors'});if(!r.ok)return null;return await r.blob()}catch(e){return null}
+}
+/* ارسال عکس با متد sendFile؛ multipart درخواستِ ساده است و پیش‌درخواست نمی‌خواهد */
+function noCorsSendFile(token,chatId,caption,blob){
+  return new Promise(res=>{
+    try{
+      const t=setTimeout(()=>res(false),12000);
+      const done=v=>{clearTimeout(t);res(v)};
+      const fd=new FormData();
+      fd.append('chat_id',chatId);
+      fd.append('caption',String(caption).slice(0,1000));
+      fd.append('file',blob,'ad.jpg');
+      fetch('https://eitaayar.ir/api/'+encodeURI(token)+'/sendFile',{method:'POST',mode:'no-cors',body:fd})
+        .then(()=>done(true)).catch(()=>done(false));
+    }catch(e){res(false)}
+  });
+}
+/* ارسال عکس با لینک (اگر Blob ممکن نشد)؛ سرور ایتایار خودش فایل را می‌گیرد */
+function noCorsSendFileUrl(token,chatId,caption,url){
+  return new Promise(res=>{
+    try{
+      const t=setTimeout(()=>res(false),12000);
+      const done=v=>{clearTimeout(t);res(v)};
+      const b=new URLSearchParams({chat_id:chatId,caption:String(caption).slice(0,1000),file:url});
+      fetch('https://eitaayar.ir/api/'+encodeURI(token)+'/sendFile',{method:'POST',mode:'no-cors',body:b})
+        .then(()=>done(true)).catch(()=>done(false));
+    }catch(e){res(false)}
+  });
+}
+/* مقصدهای انتخاب‌شده: کانال و/یا گروه (سازگار با تنظیمات قدیمی که فقط کانال داشت) */
+function eitaaTargets(s){
+  const t=[];
+  const toC=s.eitaaToChannel!==undefined?!!s.eitaaToChannel:!!(s.eitaaChatId||'').trim();
+  const toG=s.eitaaToGroup!==undefined?!!s.eitaaToGroup:!!(s.eitaaGroupId||'').trim();
+  if(toC&&(s.eitaaChatId||'').trim())t.push((s.eitaaChatId||'').trim());
+  if(toG&&(s.eitaaGroupId||'').trim())t.push((s.eitaaGroupId||'').trim());
+  return t;
+}
+async function eitaaSendOne(chatId,text,photoUrl){
   const s=rec.settings;
-  if(!s.eitaaChatId)return{ok:false,reason:'شناسهٔ کانال در تنظیمات نیست'};
+  /* عکس: اول sendFile مستقیم، بعد لینک؛ اگر هیچ‌کدام نشد متن می‌رود */
+  if(photoUrl&&s.eitaaToken){
+    const blob=await fetchBlob(photoUrl);
+    if(blob&&await noCorsSendFile(s.eitaaToken,chatId,text,blob))return{ok:true,unconfirmed:true};
+    if(await noCorsSendFileUrl(s.eitaaToken,chatId,text,photoUrl))return{ok:true,unconfirmed:true};
+  }
   /* ۱) رله (در صورت تعیین) با مهلت ۷ ثانیه */
   if(s.relayUrl){
     try{
       const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),7000);
-      const r=await fetch(s.relayUrl.replace(/\/+$/,'')+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:s.eitaaChatId,text}),signal:ac.signal});
+      const r=await fetch(s.relayUrl.replace(/\/+$/,'')+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chatId,text}),signal:ac.signal});
       clearTimeout(tm);
       const d=await r.json().catch(()=>null);
       if(r.ok&&d&&d.ok===true)return{ok:true};
@@ -489,20 +543,30 @@ async function eitaaSend(text){
   }
   /* ۲) مستقیم بدون CORS (سریع‌ترین راه در ایران) */
   if(s.eitaaToken){
-    const sent=await noCorsSend(s.eitaaToken,s.eitaaChatId,text);
+    const sent=await noCorsSend(s.eitaaToken,chatId,text);
     if(sent)return{ok:true,unconfirmed:true};
   }
   /* ۳) مستقیم با CORS (فقط وقتی مرورگر اجازهٔ خواندن پاسخ دهد) */
   if(s.eitaaToken){
     try{
-      const r=await fetch('https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:s.eitaaChatId,text})});
+      const r=await fetch('https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chatId,text})});
       const d=await r.json().catch(()=>null);
       if(r.ok&&d&&d.ok===true)return{ok:true};
       return{ok:false,reason:d&&d.description?d.description:'پاسخ ناموفق (کد '+r.status+')'};
     }catch(e){}
   }
-  if(!s.relayUrl&&!s.eitaaToken)return{ok:false,reason:'نه رله تعیین شده نه توکن ایتایار'};
   return{ok:false,reason:'اتصال به ایتایار از طریق مرورگر برقرار نشد؛ رله یا هاست ایرانی لازم است'};
+}
+async function eitaaSend(text,photoUrl){
+  const s=rec.settings;
+  const targets=eitaaTargets(s);
+  if(!targets.length)return{ok:false,reason:'مقصدی انتخاب نشده؛ شناسهٔ کانال یا گروه را ذخیره و تیک انتشار را بزن'};
+  let okAny=false,unconf=false;
+  for(const c of targets){
+    const r=await eitaaSendOne(c,text,photoUrl);
+    if(r.ok){okAny=true;if(r.unconfirmed)unconf=true}
+  }
+  return okAny?(unconf?{ok:true,unconfirmed:true}:{ok:true}):{ok:false,reason:'اتصال به ایتایار از طریق مرورگر برقرار نشد؛ رله یا هاست ایرانی لازم است'};
 }
 $('#testSend').addEventListener('click',async()=>{
   toast('در حال ارسال…');
@@ -519,6 +583,11 @@ $('#diagSend').addEventListener('click',()=>{
   const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaChatId||'').trim();
   if(!t||!c){toast('اول توکن و شناسهٔ کانال را ذخیره کن');return}
   window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش ارسال از دیوار شهر ✅'),'_blank');
+});
+$('#diagSendGroup').addEventListener('click',()=>{
+  const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaGroupId||'').trim();
+  if(!t||!c){toast('اول توکن و شناسهٔ گروه را ذخیره کن');return}
+  window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش ارسال به گروه از دیوار شهر ✅'),'_blank');
 });
 /* مرحلهٔ ۳ و ۴: اگر «chat not found» گرفتی، فرمت شناسه را عوض کن؛ شایع‌ترین علت @ اضافه یا کم است */
 $('#diagNoAt').addEventListener('click',()=>{
@@ -540,6 +609,9 @@ $('#saveSet').addEventListener('click',async()=>{
   rec.settings.welcome=$('#sWelcome').value.trim();
   rec.settings.eitaaToken=$('#sEitaaToken').value.trim();
   rec.settings.eitaaChatId=$('#sEitaaChat').value.trim();
+  rec.settings.eitaaGroupId=$('#sEitaaGroup').value.trim();
+  rec.settings.eitaaToChannel=$('#sToChannel').checked;
+  rec.settings.eitaaToGroup=$('#sToGroup').checked;
   rec.settings.relayUrl=$('#sRelay').value.trim();
   rec.settings.imgbbKey=$('#sImgbb').value.trim();
   rec.settings.autoPost=$('#sAutoPost').checked;
