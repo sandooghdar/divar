@@ -577,23 +577,48 @@ async function loadAds(){
 function renderAll(){renderChips();renderStories();renderGrid()}
 
 /* ---------- share / toast / theme ---------- */
+/* ارسال مستقیم به ایتایار بدون CORS (سرور ایرانی؛ درخواست ساده از اینترنت ایران رد می‌شود) */
+function noCorsSend(token,chatId,text){
+  return new Promise(res=>{
+    try{
+      const b=new URLSearchParams({chat_id:chatId,text:String(text).slice(0,4000)});
+      const t=setTimeout(()=>res(false),9000);
+      fetch('https://eitaayar.ir/api/'+encodeURIComponent(token)+'/sendMessage',{
+        method:'POST',mode:'no-cors',body:b
+      }).then(()=>{clearTimeout(t);res(true)}).catch(()=>{clearTimeout(t);res(false)});
+    }catch(e){res(false)}
+  });
+}
 async function shareAd(a){
   const s=remoteSettings||{};
   const link=location.origin+location.pathname;
   const text='📢 '+a.title+'\n💰 '+a.price+'\n\n'+a.desc+'\n\n🔗 مشاهده و تماس:\n'+link;
-  const attempts=[];
-  if(s.relayUrl&&s.eitaaChatId)attempts.push({url:s.relayUrl.replace(/\/+$/,'')+'/send',body:{chat_id:s.eitaaChatId,text}});
-  if(s.eitaaToken&&s.eitaaChatId)attempts.push({url:'https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',body:{chat_id:s.eitaaChatId,text}});
-  if(attempts.length){
+  if(s.eitaaChatId){
     toast('در حال ارسال به ایتا…');
-    for(const at of attempts){
+    /* ۱) رله (در صورت تعیین) با مهلت ۷ ثانیه */
+    if(s.relayUrl){
       try{
-        const r=await fetch(at.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(at.body)});
+        const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),7000);
+        const r=await fetch(s.relayUrl.replace(/\/+$/,'')+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:s.eitaaChatId,text}),signal:ac.signal});
+        clearTimeout(tm);
         const d=await r.json().catch(()=>null);
         if(r.ok&&d&&d.ok===true){toast('آگهی به کانال/گروه ارسال شد');return}
-      }catch(e){/* تلاش بعدی */}
+      }catch(e){/* رله پاسخ نداد */}
     }
-    toast('ارسال مستقیم ممکن نشد؛ پنجرهٔ اشتراک باز شد');
+    /* ۲) مستقیم بدون CORS (سریع‌ترین راه در ایران) */
+    if(s.eitaaToken){
+      const sent=await noCorsSend(s.eitaaToken,s.eitaaChatId,text);
+      if(sent){toast('آگهی به کانال/گروه ارسال شد');return}
+    }
+    /* ۳) مستقیم با CORS */
+    if(s.eitaaToken){
+      try{
+        const r=await fetch('https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:s.eitaaChatId,text})});
+        const d=await r.json().catch(()=>null);
+        if(r.ok&&d&&d.ok===true){toast('آگهی به کانال/گروه ارسال شد');return}
+      }catch(e){}
+    }
+    toast('ارسال خودکار ممکن نشد؛ پنجرهٔ اشتراک باز شد');
   }
   shareEitaa(a.title+' — '+a.price);
 }

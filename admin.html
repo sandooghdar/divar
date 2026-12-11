@@ -447,28 +447,54 @@ function adText(a){
   const link=location.href.replace(/admin\.html.*$/,'');
   return '📢 '+a.title+'\n💰 '+a.price+'\n\n'+a.desc+'\n\n🔗 مشاهده و تماس:\n'+link;
 }
+/* ارسال مستقیم به ایتایار بدون CORS:
+   eitaayar.ir سرور ایرانی است و درخواستِ ساده (بدون پیش‌درخواست) از اینترنت ایران رد می‌شود؛
+   مرورگر فقط پاسخ را نمی‌خواند. اگر fetch جواب داد، درخواست به سرور رسیده است. */
+function noCorsSend(token,chatId,text){
+  return new Promise(res=>{
+    try{
+      const b=new URLSearchParams({chat_id:chatId,text:String(text).slice(0,4000)});
+      const t=setTimeout(()=>res(false),9000);
+      fetch('https://eitaayar.ir/api/'+encodeURIComponent(token)+'/sendMessage',{
+        method:'POST',mode:'no-cors',body:b
+      }).then(()=>{clearTimeout(t);res(true)}).catch(()=>{clearTimeout(t);res(false)});
+    }catch(e){res(false)}
+  });
+}
 async function eitaaSend(text){
   const s=rec.settings;
   if(!s.eitaaChatId)return{ok:false,reason:'شناسهٔ کانال در تنظیمات نیست'};
-  const attempts=[];
-  if(s.relayUrl)attempts.push({url:s.relayUrl.replace(/\/+$/,'')+'/send',body:{chat_id:s.eitaaChatId,text}});
-  if(s.eitaaToken)attempts.push({url:'https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',body:{chat_id:s.eitaaChatId,text}});
-  if(!attempts.length)return{ok:false,reason:'نه رله تعیین شده نه توکن ایتایار'};
-  let last='اتصال برقرار نشد';
-  for(const at of attempts){
+  /* ۱) رله (در صورت تعیین) با مهلت ۷ ثانیه */
+  if(s.relayUrl){
     try{
-      const r=await fetch(at.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(at.body)});
+      const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),7000);
+      const r=await fetch(s.relayUrl.replace(/\/+$/,'')+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:s.eitaaChatId,text}),signal:ac.signal});
+      clearTimeout(tm);
       const d=await r.json().catch(()=>null);
       if(r.ok&&d&&d.ok===true)return{ok:true};
-      last=d&&d.description?d.description:'پاسخ ناموفق (کد '+r.status+')';
-    }catch(e){last='اتصال به سرور ارسال برقرار نشد'}
+    }catch(e){/* رله پاسخ نداد؛ راه بعدی */}
   }
-  return{ok:false,reason:last};
+  /* ۲) مستقیم بدون CORS (سریع‌ترین راه در ایران) */
+  if(s.eitaaToken){
+    const sent=await noCorsSend(s.eitaaToken,s.eitaaChatId,text);
+    if(sent)return{ok:true,unconfirmed:true};
+  }
+  /* ۳) مستقیم با CORS (فقط وقتی مرورگر اجازهٔ خواندن پاسخ دهد) */
+  if(s.eitaaToken){
+    try{
+      const r=await fetch('https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:s.eitaaChatId,text})});
+      const d=await r.json().catch(()=>null);
+      if(r.ok&&d&&d.ok===true)return{ok:true};
+      return{ok:false,reason:d&&d.description?d.description:'پاسخ ناموفق (کد '+r.status+')'};
+    }catch(e){}
+  }
+  if(!s.relayUrl&&!s.eitaaToken)return{ok:false,reason:'نه رله تعیین شده نه توکن ایتایار'};
+  return{ok:false,reason:'اتصال به ایتایار از طریق مرورگر برقرار نشد؛ رله یا هاست ایرانی لازم است'};
 }
 $('#testSend').addEventListener('click',async()=>{
   toast('در حال ارسال…');
   const r=await eitaaSend('پیام آزمایشی از پنل مدیریت دیوار شهر ✅');
-  toast(r.ok?'ارسال شد؛ کانال را ببینید':'ارسال نشد: '+r.reason);
+  toast(r.ok?(r.unconfirmed?'ارسال شد (تأیید تحویل از سرور ممکن نیست)؛ کانال را ببینید':'ارسال شد؛ کانال را ببینید'):'ارسال نشد: '+r.reason);
 });
 
 /* settings save */
