@@ -189,7 +189,14 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
       <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 3.5 3.5L16 13l4 4.5"/></svg>عکس آگهی‌ها</h2>
       <div class="hint">اگر کلید imgbb را وارد کنید، عکس‌ها در imgbb (میزبان رایگان تصویر) آپلود و فقط آدرسشان در فضای ذخیرهٔ آگهی‌ها ذخیره می‌شود؛ بهترین حالت است. بدون کلید، عکس فشرده داخل خود رکورد آگهی ذخیره می‌شود که جایش محدود است. کلید رایگان imgbb از api.imgbb.com گرفته می‌شود.</div>
       <div class="frow"><label>کلید API تصویر (imgbb)</label><input id="sImgbb" dir="ltr" style="text-align:left" placeholder="imgbb API key"></div>
-      <button class="btn btn-primary" id="saveSet">ذخیره تنظیمات</button>
+      <div class="frow" style="display:flex;align-items:center;gap:10px">
+        <input type="checkbox" id="sAutoPost" style="width:auto">
+        <label for="sAutoPost" style="margin:0;color:var(--text);font-size:13.5px">انتشار خودکار آگهی در کانال/گروه ایتا، بلافاصله بعد از تایید</label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="saveSet">ذخیره تنظیمات</button>
+        <button class="btn btn-ghost" id="testSend">ارسال پیام آزمایشی به ایتا</button>
+      </div>
       <div class="hint">پس از ذخیره، سایت اصلی با بارگذاری دوبارهٔ صفحه این تنظیمات را می‌خواند.</div>
     </div>
     <div class="card">
@@ -357,6 +364,7 @@ function renderSettings(){
   $('#sEitaaToken').value=rec.settings.eitaaToken||'';
   $('#sEitaaChat').value=rec.settings.eitaaChatId||'';
   $('#sImgbb').value=rec.settings.imgbbKey||'';
+  $('#sAutoPost').checked=!!rec.settings.autoPost;
 }
 
 /* ---------- actions ---------- */
@@ -369,11 +377,23 @@ async function mutate(fn,msg){
     renderDash();renderAds();
   }catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
 }
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=byId(b.dataset.id);if(!a)return;
   const act=b.dataset.act;
-  if(act==='approve')mutate(()=>{a.status='approved'},'آگهی تایید شد');
+  if(act==='approve'){
+    a.status='approved';
+    try{
+      await putRec();
+      toast('آگهی تایید شد');
+      renderDash();renderAds();
+      if(rec.settings.autoPost){
+        toast('در حال انتشار در ایتا…');
+        const r=await eitaaSend(adText(a));
+        toast(r.ok?'آگهی در ایتا منتشر شد':'انتشار در ایتا ناموفق: '+r.reason);
+      }
+    }catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
+  }
   if(act==='reject')mutate(()=>{a.status='rejected'},'آگهی رد شد');
   if(act==='del'){
     if(confirm('این آگهی برای همیشه حذف شود؟'))mutate(()=>{rec.ads=rec.ads.filter(x=>x.id!==a.id)},'آگهی حذف شد');
@@ -418,6 +438,33 @@ $('#reloadBtn').addEventListener('click',async()=>{
   try{await fetchRec();renderDash();renderAds();toast('به‌روز شد')}catch(e){toast('اتصال برقرار نشد')}
 });
 
+/* ---------- eitaa ---------- */
+function adText(a){
+  const link=location.href.replace(/admin\.html.*$/,'');
+  return '📢 '+a.title+'\n💰 '+a.price+'\n\n'+a.desc+'\n\n🔗 مشاهده و تماس:\n'+link;
+}
+async function eitaaSend(text){
+  const s=rec.settings;
+  if(!s.eitaaToken||!s.eitaaChatId)return{ok:false,reason:'توکن یا شناسهٔ کانال در تنظیمات نیست'};
+  try{
+    const r=await fetch('https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({chat_id:s.eitaaChatId,text})
+    });
+    const d=await r.json().catch(()=>null);
+    if(r.ok&&d&&d.ok===true)return{ok:true};
+    return{ok:false,reason:d&&d.description?d.description:'پاسخ ایتایار ناموفق بود (کد '+r.status+')'};
+  }catch(e){
+    return{ok:false,reason:'اتصال به ایتایار از مرورگر برقرار نشد'};
+  }
+}
+$('#testSend').addEventListener('click',async()=>{
+  toast('در حال ارسال…');
+  const r=await eitaaSend('پیام آزمایشی از پنل مدیریت دیوار شهر ✅');
+  toast(r.ok?'ارسال شد؛ کانال را ببینید':'ارسال نشد: '+r.reason);
+});
+
 /* settings save */
 $('#saveSet').addEventListener('click',async()=>{
   rec.settings.siteTitle=$('#sTitle').value.trim();
@@ -426,6 +473,7 @@ $('#saveSet').addEventListener('click',async()=>{
   rec.settings.eitaaToken=$('#sEitaaToken').value.trim();
   rec.settings.eitaaChatId=$('#sEitaaChat').value.trim();
   rec.settings.imgbbKey=$('#sImgbb').value.trim();
+  rec.settings.autoPost=$('#sAutoPost').checked;
   try{await putRec();toast('تنظیمات ذخیره شد')}catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
 });
 

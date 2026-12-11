@@ -86,6 +86,7 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 44px}
 .photo-field{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .photo-prev{width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--line);display:none}
 .photo-prev.show{display:block}
+#fPhoto{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}
 .badges{position:absolute;top:10px;inset-inline-start:10px;display:flex;gap:6px}
 .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;display:inline-flex;align-items:center;gap:4px}
 .badge .icon{width:11px;height:11px;stroke-width:2.2}
@@ -275,11 +276,11 @@ footer small{font-size:11px;opacity:.75}
     <div class="field"><label>توضیحات</label><textarea id="fDesc" placeholder="چند جمله دربارهٔ آگهی‌ات بنویس…"></textarea></div>
     <div class="field"><label>عکس آگهی (اختیاری)</label>
       <div class="photo-field">
-        <button class="btn btn-ghost" id="photoBtn" type="button"><svg class="icon"><use href="#i-image"/></svg>انتخاب عکس</button>
+        <label for="fPhoto" class="btn btn-ghost" id="photoBtn"><svg class="icon"><use href="#i-image"/></svg>انتخاب عکس</label>
         <img class="photo-prev" id="photoPrev" alt="">
         <button class="btn btn-ghost" id="photoDel" type="button" hidden>حذف عکس</button>
       </div>
-      <input type="file" id="fPhoto" accept="image/*" hidden>
+      <input type="file" id="fPhoto" accept="image/*">
     </div>
     <div class="m-foot">
       <button class="btn btn-ghost" id="mCancel">انصراف</button>
@@ -458,12 +459,17 @@ let photoData=null;
 function compressImage(src,cb){
   const img=new Image();
   img.onload=()=>{
-    const max=800,sc=Math.min(1,max/Math.max(img.width,img.height));
-    const c=document.createElement('canvas');
-    c.width=Math.max(1,Math.round(img.width*sc));
-    c.height=Math.max(1,Math.round(img.height*sc));
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    cb(c.toDataURL('image/jpeg',.72));
+    const make=(max,q)=>{
+      const sc=Math.min(1,max/Math.max(img.width,img.height));
+      const c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(img.width*sc));
+      c.height=Math.max(1,Math.round(img.height*sc));
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      return c.toDataURL('image/jpeg',q);
+    };
+    let d=make(640,.62);
+    if(d.length>150000)d=make(480,.55);   // اگر بزرگ ماند، فشرده‌تر
+    cb(d);
   };
   img.src=src;
 }
@@ -583,9 +589,10 @@ async function shareAd(a){
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({chat_id:s.eitaaChatId,text})
       });
-      if(r.ok){toast('آگهی به کانال/گروه ارسال شد');return}
-      toast('ارسال ناموفق بود؛ توکن و شناسه را در پنل بررسی کن');
-    }catch(e){/* بدون دسترسی مستقیم: اشتراک معمولی */}
+      const d=await r.json().catch(()=>null);
+      if(r.ok&&d&&d.ok===true){toast('آگهی به کانال/گروه ارسال شد');return}
+      toast('ارسال مستقیم ناموفق بود؛ توکن و شناسه را در پنل بررسی کن');
+    }catch(e){toast('ارسال مستقیم ممکن نشد؛ پنجرهٔ اشتراک باز شد')}
   }
   shareEitaa(a.title+' — '+a.price);
 }
