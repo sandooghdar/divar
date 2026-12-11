@@ -183,7 +183,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
       <div class="frow"><label>آدرس کانال ایتا (برای دکمه اشتراک‌گذاری)</label><input id="sEitaa" placeholder="https://eitaa.com/نام‌کانال" dir="ltr" style="text-align:left"></div>
       <div class="frow"><label>پیام خوش‌آمد کانال (در صورت نیاز بعداً استفاده می‌شود)</label><textarea id="sWelcome" rows="3" placeholder="به دیوار شهر خوش آمدید…"></textarea></div>
       <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="m22 2-7 7"/><path d="m11 13-7 7"/><path d="M22 2h-6l-4 8 4 4 8-4V2z"/></svg>ارسال مستقیم آگهی به ایتا</h2>
-      <div class="hint">با این دو فیلد، دکمهٔ اشتراک هر آگهی آن را مستقیم در کانال یا گروه شما منتشر می‌کند. راه ایتایار با تلگرام و بله فرق دارد: ربات جداگانه‌ای لازم نیست؛ در eitaayar.ir با حساب ایتا وارد شو، کانال یا گروهت را در همان پنل وصل کن، توکن API و شناسهٔ (chat_id) همان کانال را از پنل بردار و اینجا ذخیره کن. شناسه باید همان باشد که پنل ایتایار کنار کانال نشان می‌دهد.</div>
+      <div class="hint">با این دو فیلد، دکمهٔ اشتراک هر آگهی آن را مستقیم در کانال یا گروه شما منتشر می‌کند. راه ایتایار با تلگرام و بله فرق دارد: ربات جداگانه‌ای لازم نیست؛ در eitaayar.ir با حساب ایتا وارد شو، کانال یا گروهت را در همان پنل وصل کن، توکن API و شناسهٔ (chat_id) همان کانال را از پنل بردار و اینجا ذخیره کن. شناسه را بدون @ بگذار؛ همان عددی که بخش «کانال‌ها»ی پنل ایتایار کنار کانالت نشان می‌دهد. و مهم: ربات ایتایار (@sender) را هم به کانال یا گروهت اضافه کن و ادمینش کن؛ بدون این کار ارسال اصلاً ممکن نیست.</div>
       <div class="frow"><label>توکن API ایتایار</label><input id="sEitaaToken" dir="ltr" style="text-align:left" placeholder="123456:AAF..."></div>
       <div class="frow"><label>شناسهٔ کانال یا گروه (chat_id)</label><input id="sEitaaChat" dir="ltr" style="text-align:left" placeholder="@mychannel یا 279058397"></div>
       <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>رلهٔ ارسال (برای رفع محدودیت مرورگر)</h2>
@@ -202,10 +202,14 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
       </div>
       <div class="hint">پس از ذخیره، سایت اصلی با بارگذاری دوبارهٔ صفحه این تنظیمات را می‌خواند.</div>
       <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>عیب‌یابی اتصال ایتا</h2>
-      <div class="hint">این دو دکمه آدرس API ایتایار را مستقیم در یک تب جدید باز می‌کنند؛ مرورگر پاسخ خام سرور را نشان می‌دهد و محدودیتی در کار نیست. اگر «ok": true» دیدی آن مرحله سالم است؛ هر چیز دیگری خطای دقیق سرور است که می‌توانی متنش را کپی کنی. مرحلهٔ ۱ فقط توکن را می‌سنجد و مرحلهٔ ۲ شناسهٔ کانال و خود ارسال را.</div>
+      <div class="hint">این دکمه‌ها آدرس API ایتایار را مستقیم در یک تب جدید باز می‌کنند؛ مرورگر پاسخ خام سرور را نشان می‌دهد و محدودیتی در کار نیست. اگر «ok": true» دیدی آن مرحله سالم است؛ هر چیز دیگری خطای دقیق سرور است که می‌توانی متنش را کپی کنی. مرحلهٔ ۱ فقط توکن را می‌سنجد و مرحلهٔ ۲ شناسهٔ کانال و خود ارسال را. اگر مرحلهٔ ۲ «chat not found» داد، شناسهٔ ذخیره‌شده را سرور نمی‌شناسد: با مرحلهٔ ۳ و ۴ فرمت‌های دیگر شناسه را امتحان کن. شایع‌ترین علت‌ها: گذاشتن @ پشت عدد شناسه، بردن شناسه از جای دیگر به‌جای بخش «کانال‌ها»ی پنل ایتایار، یا ادمین‌نشدن ربات @sender در کانال.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-ghost" id="diagToken">۱. بررسی توکن (getMe)</button>
         <button class="btn btn-ghost" id="diagSend">۲. آزمایش ارسال با دیدن پاسخ سرور</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn btn-ghost" id="diagNoAt">۳. آزمایش شناسه بدون @</button>
+        <button class="btn btn-ghost" id="diagWithAt">۴. آزمایش شناسه با @</button>
       </div>
     </div>
     <div class="card">
@@ -515,6 +519,18 @@ $('#diagSend').addEventListener('click',()=>{
   const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaChatId||'').trim();
   if(!t||!c){toast('اول توکن و شناسهٔ کانال را ذخیره کن');return}
   window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش ارسال از دیوار شهر ✅'),'_blank');
+});
+/* مرحلهٔ ۳ و ۴: اگر «chat not found» گرفتی، فرمت شناسه را عوض کن؛ شایع‌ترین علت @ اضافه یا کم است */
+$('#diagNoAt').addEventListener('click',()=>{
+  const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaChatId||'').trim().replace(/^@/,'');
+  if(!t||!c){toast('اول توکن و شناسهٔ کانال را ذخیره کن');return}
+  window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش بدون @ از دیوار شهر ✅'),'_blank');
+});
+$('#diagWithAt').addEventListener('click',()=>{
+  const s=rec.settings,t=(s.eitaaToken||'').trim();let c=(s.eitaaChatId||'').trim();
+  if(!t||!c){toast('اول توکن و شناسهٔ کانال را ذخیره کن');return}
+  if(!c.startsWith('@'))c='@'+c;
+  window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش با @ از دیوار شهر ✅'),'_blank');
 });
 
 /* settings save */
