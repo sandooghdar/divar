@@ -23,7 +23,7 @@
   --gold:#c8912a;
 }
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Vazirmatn',Tahoma,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.75;-webkit-font-smoothing:antialiased}
+body{font-family:'Vazirmatn',Tahoma,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.75;-webkit-font-smoothing:antialiased;padding-bottom:78px}
 button,input,select,textarea{font-family:inherit}
 ::selection{background:var(--accent);color:var(--accent-ink)}
 .icon{width:1.25em;height:1.25em;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -142,15 +142,26 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 44px}
 .m-foot .btn{flex:1;justify-content:center}
 
 /* toast + footer */
-.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,80px);background:var(--surface);border:1px solid var(--line);color:var(--text);padding:11px 20px;border-radius:14px;font-size:13.5px;font-weight:700;z-index:200;opacity:0;transition:.35s;pointer-events:none;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.toast{position:fixed;bottom:88px;left:50%;transform:translate(-50%,80px);background:var(--surface);border:1px solid var(--line);color:var(--text);padding:11px 20px;border-radius:14px;font-size:13.5px;font-weight:700;z-index:200;opacity:0;transition:.35s;pointer-events:none;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .toast.show{transform:translate(-50%,0);opacity:1}
 .toast .icon{color:var(--accent)}
 footer{border-top:1px solid var(--line);padding:22px 20px 30px;text-align:center;color:var(--muted);font-size:12.5px}
 footer small{font-size:11px;opacity:.75}
 
+/* bottom nav */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:80;display:flex;align-items:flex-end;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.bn-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:var(--muted);font-size:10.5px;cursor:pointer;padding:5px 0 3px;transition:.2s;font-weight:400}
+.bn-item .icon{width:21px;height:21px}
+.bn-item:hover,.bn-item.active{color:var(--accent)}
+.bn-item.active{font-weight:700}
+.bn-fab{flex:0 0 auto;width:54px;height:54px;margin-top:-22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;border:4px solid var(--bg);cursor:pointer;transition:.2s}
+.bn-fab:hover{filter:brightness(1.08)}
+.bn-fab .icon{width:24px;height:24px;stroke-width:2}
+
 @media(max-width:560px){
   .hwrap{padding:10px 14px}
   .logo b{font-size:15px}
+  #shareBtn,#newBtn{display:none}
   .btn{padding:9px 13px;font-size:13px}
   main{padding:0 14px 34px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
@@ -189,7 +200,7 @@ footer small{font-size:11px;opacity:.75}
 <header><div class="hwrap">
   <div class="logo">
     <div class="logo-mark"><svg class="icon"><use href="#i-building"/></svg></div>
-    <div><b>دیوار شهر</b><small>آگهی‌های محلی شهر شما</small></div>
+    <div><b>دیوار شهر</b></div>
   </div>
   <button class="icon-btn" id="themeBtn" title="تغییر تم" aria-label="تغییر تم"><svg class="icon"><use href="#i-sun"/></svg></button>
   <button class="icon-btn" id="shareBtn" title="اشتراک‌گذاری سایت در ایتا" aria-label="اشتراک‌گذاری در ایتا"><svg class="icon"><use href="#i-send"/></svg></button>
@@ -260,6 +271,14 @@ footer small{font-size:11px;opacity:.75}
     </div>
   </div>
 </div>
+
+<nav class="bottom-nav" aria-label="ناوبری اصلی">
+  <button class="bn-item active" id="bnHome"><svg class="icon"><use href="#i-home"/></svg>خانه</button>
+  <button class="bn-item" id="bnSearch"><svg class="icon"><use href="#i-search"/></svg>جست‌وجو</button>
+  <button class="bn-fab" id="bnNew" aria-label="ثبت آگهی"><svg class="icon"><use href="#i-plus"/></svg></button>
+  <button class="bn-item" id="bnEitaa"><svg class="icon"><use href="#i-send"/></svg>ایتا</button>
+  <button class="bn-item" id="bnTheme"><svg class="icon"><use id="bnThemeUse" href="#i-sun"/></svg>تم</button>
+</nav>
 
 <div class="toast" id="toast"><svg class="icon"><use href="#i-check"/></svg><span id="toastMsg"></span></div>
 
@@ -433,7 +452,10 @@ function toast(msg){
 }
 function applyTheme(t){
   document.documentElement.dataset.theme=t;
-  $('#themeBtn use').setAttribute('href',t==='light'?'#i-moon':'#i-sun');
+  const ic=t==='light'?'#i-moon':'#i-sun';
+  $('#themeBtn use').setAttribute('href',ic);
+  const bn=$('#bnThemeUse');
+  if(bn)bn.setAttribute('href',ic);
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.content=t==='light'?'#f4f6f8':'#0f1319';
   try{localStorage.setItem('ds_theme',t)}catch(e){}
@@ -469,6 +491,26 @@ $('#mCancel').addEventListener('click',closeModal);
 $('#mSave').addEventListener('click',submitAd);
 $('#modalOv').addEventListener('click',e=>{if(e.target.id==='modalOv')closeModal()});
 $('#themeBtn').addEventListener('click',()=>{
+  applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
+});
+
+/* ---------- bottom nav ---------- */
+function setBn(id){
+  document.querySelectorAll('.bn-item').forEach(b=>b.classList.toggle('active',b.id===id));
+}
+$('#bnHome').addEventListener('click',()=>{
+  state.cat='all';state.q='';$('#q').value='';
+  renderChips();renderGrid();setBn('bnHome');
+  window.scrollTo({top:0,behavior:'smooth'});
+});
+$('#bnSearch').addEventListener('click',()=>{
+  setBn('bnSearch');
+  $('#q').scrollIntoView({behavior:'smooth',block:'center'});
+  setTimeout(()=>$('#q').focus(),350);
+});
+$('#bnNew').addEventListener('click',openModal);
+$('#bnEitaa').addEventListener('click',()=>shareEitaa());
+$('#bnTheme').addEventListener('click',()=>{
   applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
 });
 document.addEventListener('keydown',e=>{
