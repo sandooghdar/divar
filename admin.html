@@ -335,6 +335,7 @@ function adRow(a){
   let acts='';
   if(st!=='approved')acts+=`<button class="btn btn-primary btn-sm" data-act="approve" data-id="${a.id}">تایید</button>`;
   if(st!=='rejected')acts+=`<button class="btn btn-ghost btn-sm" data-act="reject" data-id="${a.id}">رد</button>`;
+  if(st==='approved')acts+=`<button class="btn btn-ghost btn-sm" data-act="send" data-id="${a.id}">ارسال به ایتا</button>`;
   acts+=`<button class="btn btn-ghost btn-sm" data-act="edit" data-id="${a.id}">ویرایش</button>`;
   acts+=`<button class="btn btn-danger btn-sm" data-act="del" data-id="${a.id}">حذف</button>`;
   return `<div class="adrow">
@@ -405,6 +406,14 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=byId(b.dataset.id);if(!a)return;
   const act=b.dataset.act;
+  if(act==='send'){
+    try{
+      toast('در حال ارسال به ایتا…');
+      const r=await eitaaSend(adText(a));
+      toast(r.ok?(r.unconfirmed?'ارسال شد (تأیید تحویل از سرور ممکن نیست)؛ کانال را ببینید':'آگهی در ایتا منتشر شد'):'ارسال نشد: '+r.reason);
+    }catch(e){toast('ارسال نشد؛ اتصال را بررسی کن')}
+    return;
+  }
   if(act==='approve'){
     a.status='approved';
     try{
