@@ -611,18 +611,6 @@ function noCorsSendFile(token,chatId,caption,blob){
     }catch(e){res(false)}
   });
 }
-/* ارسال عکس با لینک (اگر Blob ممکن نشد) */
-function noCorsSendFileUrl(token,chatId,caption,url){
-  return new Promise(res=>{
-    try{
-      const t=setTimeout(()=>res(false),12000);
-      const done=v=>{clearTimeout(t);res(v)};
-      const b=new URLSearchParams({chat_id:chatId,caption:String(caption).slice(0,1000),file:url});
-      fetch('https://eitaayar.ir/api/'+encodeURI(token)+'/sendFile',{method:'POST',mode:'no-cors',body:b})
-        .then(()=>done(true)).catch(()=>done(false));
-    }catch(e){res(false)}
-  });
-}
 /* مقصدها: کانال و/یا گروه (سازگار با تنظیمات قدیمی) */
 function eitaaTargets(s){
   const t=[];
@@ -637,7 +625,6 @@ async function eitaaSendOne(chatId,text,photoUrl){
   if(photoUrl&&s.eitaaToken){
     const blob=await fetchBlob(photoUrl);
     if(blob&&await noCorsSendFile(s.eitaaToken,chatId,text,blob))return true;
-    if(await noCorsSendFileUrl(s.eitaaToken,chatId,text,photoUrl))return true;
   }
   if(s.relayUrl){
     try{

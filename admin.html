@@ -502,18 +502,6 @@ function noCorsSendFile(token,chatId,caption,blob){
     }catch(e){res(false)}
   });
 }
-/* ارسال عکس با لینک (اگر Blob ممکن نشد)؛ سرور ایتایار خودش فایل را می‌گیرد */
-function noCorsSendFileUrl(token,chatId,caption,url){
-  return new Promise(res=>{
-    try{
-      const t=setTimeout(()=>res(false),12000);
-      const done=v=>{clearTimeout(t);res(v)};
-      const b=new URLSearchParams({chat_id:chatId,caption:String(caption).slice(0,1000),file:url});
-      fetch('https://eitaayar.ir/api/'+encodeURI(token)+'/sendFile',{method:'POST',mode:'no-cors',body:b})
-        .then(()=>done(true)).catch(()=>done(false));
-    }catch(e){res(false)}
-  });
-}
 /* مقصدهای انتخاب‌شده: کانال و/یا گروه (سازگار با تنظیمات قدیمی که فقط کانال داشت) */
 function eitaaTargets(s){
   const t=[];
@@ -525,11 +513,10 @@ function eitaaTargets(s){
 }
 async function eitaaSendOne(chatId,text,photoUrl){
   const s=rec.settings;
-  /* عکس: اول sendFile مستقیم، بعد لینک؛ اگر هیچ‌کدام نشد متن می‌رود */
+  /* عکس: فقط با پیوست واقعی (multipart)؛ اگر عکس پیوست نشد، متن آگهی از راه معمول می‌رود */
   if(photoUrl&&s.eitaaToken){
     const blob=await fetchBlob(photoUrl);
     if(blob&&await noCorsSendFile(s.eitaaToken,chatId,text,blob))return{ok:true,unconfirmed:true};
-    if(await noCorsSendFileUrl(s.eitaaToken,chatId,text,photoUrl))return{ok:true,unconfirmed:true};
   }
   /* ۱) رله (در صورت تعیین) با مهلت ۷ ثانیه */
   if(s.relayUrl){
