@@ -592,9 +592,15 @@ function noCorsSend(token,chatId,text){
     }catch(e){res(false)}
   });
 }
-/* گرفتن عکس آگهی به‌صورت Blob؛ اگر مرورگر اجازه نداد null */
+/* گرفتن عکس آگهی به‌صورت Blob؛ با مهلت ۷ ثانیه: اگر imgbb کند یا فیلتر بود، منتظرش نمی‌مانیم */
 async function fetchBlob(url){
-  try{const r=await fetch(url,{mode:'cors'});if(!r.ok)return null;return await r.blob()}catch(e){return null}
+  try{
+    const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),7000);
+    const r=await fetch(url,{mode:'cors',signal:ac.signal});
+    clearTimeout(tm);
+    if(!r.ok)return null;
+    return await r.blob();
+  }catch(e){return null}
 }
 /* ارسال عکس با متد sendFile (multipart؛ درخواست ساده بدون پیش‌درخواست) */
 function noCorsSendFile(token,chatId,caption,blob){

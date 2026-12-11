@@ -212,6 +212,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
         <button class="btn btn-ghost" id="diagToken">۱. بررسی توکن (getMe)</button>
         <button class="btn btn-ghost" id="diagSend">۲. آزمایش ارسال به کانال</button>
         <button class="btn btn-ghost" id="diagSendGroup">۵. آزمایش ارسال به گروه</button>
+        <button class="btn btn-ghost" id="diagGroupNeg">۶. آزمایش گروه با شناسهٔ منفی</button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button class="btn btn-ghost" id="diagNoAt">۳. آزمایش شناسه بدون @</button>
@@ -483,9 +484,15 @@ function noCorsSend(token,chatId,text){
     }catch(e){res(false)}
   });
 }
-/* گرفتن عکس آگهی به‌صورت Blob برای پیوست؛ اگر مرورگر اجازهٔ خواندن نداد null */
+/* گرفتن عکس آگهی به‌صورت Blob برای پیوست؛ با مهلت ۷ ثانیه تا imgbb کند کل ارسال را نگه ندارد */
 async function fetchBlob(url){
-  try{const r=await fetch(url,{mode:'cors'});if(!r.ok)return null;return await r.blob()}catch(e){return null}
+  try{
+    const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),7000);
+    const r=await fetch(url,{mode:'cors',signal:ac.signal});
+    clearTimeout(tm);
+    if(!r.ok)return null;
+    return await r.blob();
+  }catch(e){return null}
 }
 /* ارسال عکس با متد sendFile؛ multipart درخواستِ ساده است و پیش‌درخواست نمی‌خواهد */
 function noCorsSendFile(token,chatId,caption,blob){
@@ -575,6 +582,13 @@ $('#diagSendGroup').addEventListener('click',()=>{
   const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaGroupId||'').trim();
   if(!t||!c){toast('اول توکن و شناسهٔ گروه را ذخیره کن');return}
   window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش ارسال به گروه از دیوار شهر ✅'),'_blank');
+});
+/* بعضی APIها گروه را با شناسهٔ منفی می‌شناسند؛ اگر ۵ خطای دسترسی داد، این را امتحان کن */
+$('#diagGroupNeg').addEventListener('click',()=>{
+  const s=rec.settings,t=(s.eitaaToken||'').trim();let c=(s.eitaaGroupId||'').trim();
+  if(!t||!c){toast('اول توکن و شناسهٔ گروه را ذخیره کن');return}
+  if(!c.startsWith('-'))c='-'+c;
+  window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش گروه با شناسهٔ منفی از دیوار شهر ✅'),'_blank');
 });
 /* مرحلهٔ ۳ و ۴: اگر «chat not found» گرفتی، فرمت شناسه را عوض کن؛ شایع‌ترین علت @ اضافه یا کم است */
 $('#diagNoAt').addEventListener('click',()=>{
