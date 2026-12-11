@@ -453,11 +453,14 @@ function adText(a){
 function noCorsSend(token,chatId,text){
   return new Promise(res=>{
     try{
-      const b=new URLSearchParams({chat_id:chatId,text:String(text).slice(0,4000)});
       const t=setTimeout(()=>res(false),9000);
-      fetch('https://eitaayar.ir/api/'+encodeURIComponent(token)+'/sendMessage',{
-        method:'POST',mode:'no-cors',body:b
-      }).then(()=>{clearTimeout(t);res(true)}).catch(()=>{clearTimeout(t);res(false)});
+      const done=v=>{clearTimeout(t);res(v)};
+      /* توکن همان‌طور که هست در مسیر می‌رود؛ کدگذاری کدون توکن (%) باعث خطای توکن در سرور می‌شد */
+      const base='https://eitaayar.ir/api/'+encodeURI(token)+'/sendMessage';
+      const b=new URLSearchParams({chat_id:chatId,text:String(text).slice(0,4000)});
+      fetch(base,{method:'POST',mode:'no-cors',body:b})
+        .then(()=>done(true))
+        .catch(()=>fetch(base+'?'+b.toString(),{method:'GET',mode:'no-cors'}).then(()=>done(true)).catch(()=>done(false)));
     }catch(e){res(false)}
   });
 }
