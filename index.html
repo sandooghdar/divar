@@ -78,16 +78,15 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 44px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;cursor:pointer;transition:.25s;animation:rise .45s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .card:hover{transform:translateY(-4px);border-color:var(--accent)}
-.thumb{height:116px;background:var(--surface2);display:grid;place-items:center;color:var(--accent);position:relative}
-.thumb>.icon{width:42px;height:42px;stroke-width:1.5;opacity:.9}
+.thumb{height:150px;background:var(--surface2);position:relative}
 .thumb>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.sv-photo{width:100%;max-height:280px;object-fit:cover;border-radius:14px;margin-bottom:12px;display:none}
+.sv-photo{width:100%;max-height:340px;object-fit:cover;border-radius:14px;margin-bottom:12px;display:none}
 .sv-photo.show{display:block}
 .photo-field{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .photo-prev{width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--line);display:none}
 .photo-prev.show{display:block}
 #fPhoto{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}
-.badges{position:absolute;top:10px;inset-inline-start:10px;display:flex;gap:6px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;display:inline-flex;align-items:center;gap:4px}
 .badge .icon{width:11px;height:11px;stroke-width:2.2}
 .badge.gold{background:var(--gold);color:#201804}
@@ -97,12 +96,9 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 44px}
 .cbody h3{font-size:14.5px;font-weight:700;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cmeta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:9px}
 .cprice{font-size:14px;font-weight:700;color:var(--accent);margin-bottom:11px}
-.cfoot{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:11.5px;gap:8px}
+.cfoot{display:flex;align-items:center;justify-content:flex-start;color:var(--muted);font-size:11.5px;gap:16px}
 .cfoot .stat{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .cfoot .icon{width:14px;height:14px}
-.call-btn{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--accent);display:grid;place-items:center;transition:.2s;flex:none}
-.call-btn:hover{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.call-btn .icon{width:16px;height:16px}
 .empty{grid-column:1/-1;text-align:center;padding:64px 0;color:var(--muted)}
 .empty .icon{width:44px;height:44px;stroke-width:1.4;margin-bottom:10px}
 
@@ -110,21 +106,11 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 44px}
 .overlay{position:fixed;inset:0;z-index:100;display:none}
 .overlay.show{display:block}
 .scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 93%,transparent);backdrop-filter:blur(10px)}
-.tapzone{position:absolute;top:64px;bottom:0;width:30%;z-index:5}
-.tz-next{left:0}
-.tz-prev{right:0}
 .story-view{position:absolute;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
-.sv-bars{display:flex;gap:5px;margin-bottom:12px}
-.sv-bar{flex:1;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
-.sv-bar i{display:block;height:100%;width:0;background:var(--accent)}
-.sv-bar.done i{width:100%}
-.sv-bar.cur i{animation:grow var(--dur,6s) linear forwards}
-@keyframes grow{to{width:100%}}
 .sv-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .sv-cat{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
-.sv-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 4px}
-.sv-icon{width:96px;height:96px;border-radius:26px;background:var(--surface2);display:grid;place-items:center;color:var(--accent);margin-bottom:16px}
-.sv-icon .icon{width:44px;height:44px;stroke-width:1.5}
+.sv-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;padding:8px 4px}
+.sv-badges{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px}
 .sv-title{font-size:20px;font-weight:700;margin-bottom:2px}
 .sv-desc{font-size:14px;color:var(--muted);max-width:430px}
 .sv-price{font-size:15px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:8px 20px;border-radius:12px;margin:12px 0 8px}
@@ -132,8 +118,7 @@ main{max-width:1080px;margin:0 auto;padding:0 20px 44px}
 .sv-stats span{display:inline-flex;align-items:center;gap:5px}
 .sv-stats .icon{width:14px;height:14px}
 .sv-actions{display:flex;gap:10px;width:100%;max-width:430px}
-.sv-actions .btn,.sv-nav .btn{flex:1;justify-content:center;padding:13px}
-.sv-nav{display:flex;gap:10px;margin-top:14px}
+.sv-actions .btn{flex:1;justify-content:center;padding:13px}
 
 /* modal */
 .modal-wrap{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(4,7,11,.62);backdrop-filter:blur(6px)}
@@ -172,8 +157,7 @@ footer small{font-size:11px;opacity:.75}
   .btn{padding:9px 13px;font-size:13px}
   main{padding:0 14px 34px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-  .thumb{height:96px}
-  .thumb>.icon{width:36px;height:36px}
+  .thumb{height:126px}
   .sv-actions{flex-direction:column}
 }
 </style>
@@ -239,17 +223,14 @@ footer small{font-size:11px;opacity:.75}
 <!-- استوری آگهی -->
 <div class="overlay" id="storyOv">
   <div class="scrim" id="storyScrim"></div>
-  <div class="tapzone tz-next" id="tzNext" title="بعدی"></div>
-  <div class="tapzone tz-prev" id="tzPrev" title="قبلی"></div>
   <div class="story-view">
-    <div class="sv-bars" id="svBars"></div>
     <div class="sv-head">
       <span class="sv-cat" id="svCat"></span>
       <button class="icon-btn" id="svClose" aria-label="بستن"><svg class="icon"><use href="#i-x"/></svg></button>
     </div>
     <div class="sv-body">
       <img class="sv-photo" id="svImg" alt="">
-      <div class="sv-icon"><svg class="icon"><use id="svIconUse" href="#i-box"/></svg></div>
+      <div class="sv-badges" id="svBadges"></div>
       <div class="sv-title" id="svTitle"></div>
       <div class="sv-desc" id="svDesc"></div>
       <div class="sv-price" id="svPrice"></div>
@@ -258,10 +239,6 @@ footer small{font-size:11px;opacity:.75}
         <a class="btn btn-primary" id="svCall" href="#"><svg class="icon"><use href="#i-phone"/></svg>تماس با آگهی‌دهنده</a>
         <button class="btn btn-ghost" id="svShare"><svg class="icon"><use href="#i-send"/></svg>اشتراک در ایتا</button>
       </div>
-    </div>
-    <div class="sv-nav">
-      <button class="btn btn-ghost" id="svPrev"><svg class="icon"><use href="#i-chr"/></svg>قبلی</button>
-      <button class="btn btn-ghost" id="svNext">بعدی<svg class="icon"><use href="#i-chl"/></svg></button>
     </div>
   </div>
 </div>
@@ -352,6 +329,7 @@ const state={cat:'all',q:'',list:[],idx:0,timer:null,counted:false};
 let remoteAds=null;   // آگهی‌های دریافتی از JSONBin
 let remoteSettings={}; // تنظیمات سایت از JSONBin
 let myPending=[];     // آگهی‌های در انتظار تایید که همین مرورگر ثبت کرده
+let outbox=load('ds_outbox',[]);   // آگهی‌هایی که به‌خاطر قطعی اینترنت به سرور نرسیده‌اند و دوباره ارسال می‌شوند
 let storageFailed=false;
 const isPublic=a=>!a.status||a.status==='approved';   // آگهی بدون وضعیت = تاییدشده
 const allAds=()=>{
@@ -407,15 +385,15 @@ function renderGrid(){
   $('#count').textContent=faNum(list.length)+' آگهی';
   $('#grid').innerHTML=list.length?list.map(a=>`
     <article class="card" data-id="${a.id}">
-      <div class="thumb">${a.image?`<img src="${esc(a.image)}" alt="" loading="lazy">`:''}<svg class="icon"><use href="#${catOf(a.cat).icon}"/></svg><div class="badges">${badgeHtml(a)}</div></div>
+      <div class="thumb">${a.image?`<img src="${esc(a.image)}" alt="" loading="lazy">`:''}</div>
       <div class="cbody">
+        <div class="badges">${badgeHtml(a)}</div>
         <h3>${esc(a.title)}</h3>
         <div class="cmeta">${esc(a.desc)}</div>
         <div class="cprice">${esc(a.price)}</div>
         <div class="cfoot">
           <span class="stat"><svg class="icon"><use href="#i-eye"/></svg>${faNum(viewsOf(a))}</span>
           <span class="stat"><svg class="icon"><use href="#i-clock"/></svg>${timeAgo(a.created)}</span>
-          <a class="call-btn" href="tel:${toEn(a.phone)}" aria-label="تماس"><svg class="icon"><use href="#i-phone"/></svg></a>
         </div>
       </div>
     </article>`).join(''):
@@ -441,8 +419,8 @@ function showStory(){
     save('ds_views',extraViews);
     renderGrid();
   }
-  $('#svCat').innerHTML=`<svg class="icon" style="width:14px;height:14px"><use href="#${catOf(a.cat).icon}"/></svg>${catOf(a.cat).label}${a.sample?' · نمونه':''}`;
-  $('#svIconUse').setAttribute('href','#'+catOf(a.cat).icon);
+  $('#svCat').textContent=catOf(a.cat).label+(a.sample?' · نمونه':'');
+  $('#svBadges').innerHTML=badgeHtml(a);
   const im=$('#svImg');
   if(a.image){im.src=a.image;im.classList.add('show')}else{im.classList.remove('show');im.src=''}
   $('#svTitle').textContent=a.title;
@@ -452,15 +430,6 @@ function showStory(){
     `<span><svg class="icon"><use href="#i-eye"/></svg>${faNum(viewsOf(a))} بازدید</span>`+
     `<span><svg class="icon"><use href="#i-clock"/></svg>${timeAgo(a.created)}</span>`;
   $('#svCall').href='tel:'+toEn(a.phone);
-  $('#svBars').innerHTML=state.list.map((_,i)=>
-    `<div class="sv-bar ${i<state.idx?'done':i===state.idx?'cur':''}"><i></i></div>`
-  ).join('');
-  const cur=$('#svBars .cur i');
-  if(cur)cur.style.setProperty('--dur','6s');
-  $('#svPrev').disabled=state.idx===0;
-  $('#svNext').disabled=state.idx===state.list.length-1;
-  clearTimeout(state.timer);
-  state.timer=setTimeout(()=>{if(state.idx<state.list.length-1){state.idx++;showStory()}else closeStory()},6000);
 }
 function closeStory(){
   clearTimeout(state.timer);
@@ -541,7 +510,16 @@ async function submitAd(){
     myPending.unshift(ad);
     renderGrid();renderStories();
     toast('در حال ذخیره…');
-    saveAds().then(ok=>toast(ok?'آگهی ثبت شد و پس از تایید مدیر نمایش داده می‌شود':'ذخیره نشد؛ اتصال را بررسی کن'));
+    saveAds().then(ok=>{
+      if(ok){
+        toast('آگهی ثبت شد و پس از تایید مدیر نمایش داده می‌شود');
+        flushOutbox();
+      }else{
+        /* اینترنت قطع بود: آگهی در صف می‌ماند و با اولین اتصال خودکار ارسال می‌شود */
+        outbox.push(ad);save('ds_outbox',outbox);
+        toast('اینترنت قطع بود؛ آگهی در صف ارسال قرار گرفت و خودکار فرستاده می‌شود');
+      }
+    });
   }else{
     userAds.unshift(ad);
     save('ds_ads',userAds);
@@ -560,6 +538,17 @@ async function saveAds(){
     save('ds_ads',remoteAds);
     return true;
   }catch(e){return false}
+}
+/* آگهی‌های صف‌شده را دوباره به سرور می‌فرستد؛ با موفقیت صف خالی می‌شود */
+async function flushOutbox(){
+  if(!STORAGE_OK||!outbox.length)return;
+  const ids=new Set((remoteAds||[]).map(a=>a.id));
+  const add=outbox.filter(a=>!ids.has(a.id));
+  if(!add.length){outbox=[];save('ds_outbox',outbox);return}
+  remoteAds=remoteAds||[];
+  remoteAds.unshift(...add);
+  const ok=await saveAds();
+  if(ok){outbox=[];save('ds_outbox',outbox)}
 }
 function applySettings(){
   const s=remoteSettings||{};
@@ -581,9 +570,13 @@ async function loadAds(){
     save('ds_ads',userAds);
     storageFailed=false;
     applySettings();
+    /* آگهی‌های صف‌شدهٔ دفعات قبل: اگر هنوز روی سرور نیستند دوباره ارسال می‌شوند */
+    myPending=outbox.filter(a=>!remoteAds.some(r=>r.id===a.id));
+    flushOutbox();
   }catch(e){
     storageFailed=true;
     userAds=load('ds_ads',[]);
+    myPending=outbox.filter(a=>!userAds.some(r=>r.id===a.id));
     toast('اتصال به فضای ذخیره برقرار نشد؛ آگهی‌ها آفلاین نمایش داده می‌شوند');
   }
   renderAll();
@@ -714,17 +707,12 @@ $('#stories').addEventListener('click',e=>{
   const s=e.target.closest('.story');if(s)openStory(s.dataset.id);
 });
 $('#grid').addEventListener('click',e=>{
-  if(e.target.closest('.call-btn'))return;
   const card=e.target.closest('.card');
   if(card)openStory(card.dataset.id);
 });
 $('#q').addEventListener('input',e=>{state.q=e.target.value;renderGrid()});
 $('#svClose').addEventListener('click',closeStory);
 $('#storyScrim').addEventListener('click',closeStory);
-$('#tzNext').addEventListener('click',()=>{if(state.idx<state.list.length-1){state.idx++;showStory()}});
-$('#tzPrev').addEventListener('click',()=>{if(state.idx>0){state.idx--;showStory()}});
-$('#svNext').addEventListener('click',()=>{if(state.idx<state.list.length-1){state.idx++;showStory()}});
-$('#svPrev').addEventListener('click',()=>{if(state.idx>0){state.idx--;showStory()}});
 $('#svShare').addEventListener('click',()=>{
   /* اشتراک دستی: پنجرهٔ اشتراک ایتا باز می‌شود و خود کاربر مقصد را انتخاب می‌کند؛
      انتشار خودکار در کانال فقط از پنل مدیریت انجام می‌شود تا جایی برای اسپم نباشد */
@@ -761,10 +749,6 @@ $('#bnTheme').addEventListener('click',()=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){closeModal();closeStory()}
-  if($('#storyOv').classList.contains('show')){
-    if(e.key==='ArrowLeft')$('#tzNext').click();
-    if(e.key==='ArrowRight')$('#tzPrev').click();
-  }
 });
 
 /* ---------- init ---------- */
