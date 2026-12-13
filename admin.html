@@ -409,7 +409,7 @@ document.addEventListener('click',async e=>{
   if(act==='send'){
     try{
       toast('در حال ارسال به ایتا…');
-      const r=await eitaaSend(adText(a));
+      const r=await eitaaSend(adText(a),a.image);
       toast(r.ok?(r.unconfirmed?'ارسال شد (تأیید تحویل از سرور ممکن نیست)؛ کانال را ببینید':'آگهی در ایتا منتشر شد'):'ارسال نشد: '+r.reason);
     }catch(e){toast('ارسال نشد؛ اتصال را بررسی کن')}
     return;
@@ -529,9 +529,15 @@ function eitaaTargets(s){
 }
 async function eitaaSendOne(chatId,text,photoUrl){
   const s=rec.settings;
-  /* عکس: فقط با پیوست واقعی (multipart)؛ اگر عکس پیوست نشد، متن آگهی از راه معمول می‌رود */
+  /* عکس: فقط با پیوست واقعی (multipart)؛ اگر عکس پیوست نشد، متن آگهی از راه معمول می‌رود.
+     عکسِ داخل خود آگهی (data:) به Blob تبدیل می‌شود؛ imgbb کند یا مسدود، ارسال را نگه نمی‌دارد. */
   if(photoUrl&&s.eitaaToken){
-    const blob=await fetchBlob(photoUrl);
+    let blob=null;
+    if(photoUrl.startsWith('data:')){
+      try{blob=await (await fetch(photoUrl)).blob()}catch(e){blob=null}
+    }else{
+      blob=await fetchBlob(photoUrl);
+    }
     if(blob&&await noCorsSendFile(s.eitaaToken,chatId,text,blob))return{ok:true,unconfirmed:true};
   }
   /* ۱) رله (در صورت تعیین) با مهلت ۷ ثانیه */
