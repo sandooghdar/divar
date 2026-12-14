@@ -5,3 +5,6 @@ compatibility_date = "2026-12-13"
 
 [vars]
 ALLOWED_ORIGINS = "https://sandooghdar.github.io,https://metabolicbit-jpg.github.io"
+
+# بایندهای KV و D1 توسط worker/provision.sh پیش از دیپلوی به این فایل اضافه می‌شوند
+# (بخش «# --- divar bindings ---»).

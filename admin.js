@@ -14,7 +14,18 @@ const DAY=864e5;
 function timeAgo(t){const d=Math.floor((Date.now()-t)/DAY);if(d<=0)return 'امروز';if(d===1)return 'دیروز';if(d<7)return faNum(d)+' روز پیش';if(d<30)return faNum(Math.round(d/7))+' هفته پیش';return faNum(Math.round(d/30))+' ماه پیش'}
 
 let rec={ads:[],settings:{}};
+/* حالت Worker: وقتی آدرس Worker تنظیم شده باشد، همه‌چیز (آگهی‌ها، تنظیمات، عکس‌ها)
+   در D1 و KV کلودفلر ذخیره می‌شود؛ در غیر این صورت مسیر قدیمی JSONBin استفاده می‌شود. */
+const W=()=>!!(window.DivarApi&&DivarApi.isConfigured());
 async function fetchRec(){
+  if(W()){
+    const [adsRes,setRes]=await Promise.all([DivarApi.adminAds('all'),DivarApi.adminSettings()]);
+    rec={
+      ads:Array.isArray(adsRes.ads)?adsRes.ads:[],
+      settings:(setRes.settings&&typeof setRes.settings==='object')?setRes.settings:{}
+    };
+    return;
+  }
   const r=await fetch(JSONBIN_URL+'/latest',{headers:{'X-Master-Key':JSONBIN_KEY}});
   if(!r.ok)throw new Error('HTTP '+r.status);
   const d=await r.json();
@@ -24,6 +35,7 @@ async function fetchRec(){
   };
 }
 async function putRec(){
+  if(W()){await DivarApi.saveSettings(rec.settings);return}
   const r=await fetch(JSONBIN_URL,{
     method:'PUT',
     headers:{'Content-Type':'application/json','X-Master-Key':JSONBIN_KEY},
@@ -48,6 +60,13 @@ async function sha(s){
   return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 async function tryLogin(p){
+  if(W()){
+    try{
+      const r=await DivarApi.adminAuth(p);
+      if(r&&r.token){sessionStorage.setItem('ds_token',r.token);return true}
+      return false;
+    }catch(e){return false}
+  }
   const h=await sha(p);
   let target;
   try{
@@ -66,6 +85,10 @@ const ST_CLASS={pending:'st-pending',approved:'st-approved',rejected:'st-rejecte
 
 /* ---------- render ---------- */
 let filter='all';
+function adImg(a){
+  if(window.DivarApi&&DivarApi.isConfigured())return DivarApi.resolveImage(a);
+  return a.image||'';
+}
 function adRow(a){
   const st=stOf(a);
   let acts='';
@@ -74,7 +97,9 @@ function adRow(a){
   if(st==='approved')acts+=`<button class="btn btn-ghost btn-sm" data-act="send" data-id="${a.id}">ارسال به ایتا</button>`;
   acts+=`<button class="btn btn-ghost btn-sm" data-act="edit" data-id="${a.id}">ویرایش</button>`;
   acts+=`<button class="btn btn-danger btn-sm" data-act="del" data-id="${a.id}">حذف</button>`;
+  const img=adImg(a);
   return `<div class="adrow">
+    ${img?`<img class="ad-thumb" src="${esc(img)}" alt="" loading="lazy">`:''}
     <div class="ad-main">
       <div class="ad-title">${esc(a.title)}</div>
       <div class="ad-meta">
@@ -130,10 +155,15 @@ function renderSettings(){
 
 /* ---------- actions ---------- */
 const byId=id=>rec.ads.find(a=>a.id===id);
-async function mutate(fn,msg){
+async function mutate(fn,msg,ad){
   try{
     fn();
-    await putRec();
+    if(W()){
+      if(ad)await DivarApi.patchAd(ad.id,ad);
+      await putRec();
+    }else{
+      await putRec();
+    }
     toast(msg);
     renderDash();renderAds();
   }catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
@@ -145,27 +175,49 @@ document.addEventListener('click',async e=>{
   if(act==='send'){
     try{
       toast('در حال ارسال به ایتا…');
-      const r=await eitaaSend(adText(a),a.image);
-      toast(r.ok?(r.unconfirmed?'ارسال شد (تأیید تحویل از سرور ممکن نیست)؛ کانال را ببینید':'آگهی در ایتا منتشر شد'):'ارسال نشد: '+r.reason);
-    }catch(e){toast('ارسال نشد؛ اتصال را بررسی کن')}
+      if(W()){
+        await DivarApi.publish(a.id);
+        toast('آگهی در ایتا منتشر شد');
+      }else{
+        const r=await eitaaSend(adText(a),adImg(a));
+        toast(r.ok?(r.unconfirmed?'ارسال شد (تأیید تحویل از سرور ممکن نیست)؛ کانال را ببینید':'آگهی در ایتا منتشر شد'):'ارسال نشد: '+r.reason);
+      }
+    }catch(e){toast('ارسال نشد: '+(e&&e.message?e.message:'اتصال را بررسی کن'))}
     return;
   }
   if(act==='approve'){
     a.status='approved';
     try{
-      await putRec();
+      if(W())await DivarApi.patchAd(a.id,{status:'approved'});
+      else await putRec();
       toast('آگهی تایید شد');
       renderDash();renderAds();
       if(rec.settings.autoPost){
         toast('در حال انتشار در ایتا…');
-        const r=await eitaaSend(adText(a),a.image);
-        toast(r.ok?'آگهی در ایتا منتشر شد':'انتشار در ایتا ناموفق: '+r.reason);
+        if(W()){
+          await DivarApi.publish(a.id);
+          toast('آگهی در ایتا منتشر شد');
+        }else{
+          const r=await eitaaSend(adText(a),adImg(a));
+          toast(r.ok?'آگهی در ایتا منتشر شد':'انتشار در ایتا ناموفق: '+r.reason);
+        }
       }
     }catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
   }
-  if(act==='reject')mutate(()=>{a.status='rejected'},'آگهی رد شد');
+  if(act==='reject')mutate(()=>{a.status='rejected'},'آگهی رد شد',a);
   if(act==='del'){
-    if(confirm('این آگهی برای همیشه حذف شود؟'))mutate(()=>{rec.ads=rec.ads.filter(x=>x.id!==a.id)},'آگهی حذف شد');
+    if(confirm('این آگهی برای همیشه حذف شود؟')){
+      if(W()){
+        try{
+          await DivarApi.deleteAd(a.id);
+          rec.ads=rec.ads.filter(x=>x.id!==a.id);
+          toast('آگهی حذف شد');
+          renderDash();renderAds();
+        }catch(e){toast('حذف نشد؛ اتصال را بررسی کن')}
+      }else{
+        mutate(()=>{rec.ads=rec.ads.filter(x=>x.id!==a.id)},'آگهی حذف شد');
+      }
+    }
   }
   if(act==='edit')openEdit(a);
 });
@@ -187,7 +239,7 @@ $('#eSave').addEventListener('click',()=>{
   a.phone=$('#ePhone').value.trim();
   a.desc=$('#eDesc').value.trim();
   $('#editOv').classList.remove('show');
-  mutate(()=>{},'آگهی ویرایش شد');
+  mutate(()=>{},'آگهی ویرایش شد',a);
 });
 
 /* tabs */
@@ -375,6 +427,14 @@ $('#savePass').addEventListener('click',async()=>{
   const o=$('#pOld').value,n=$('#pNew').value,n2=$('#pNew2').value;
   if(n.length<8){toast('رمز جدید حداقل ۸ کاراکتر باشد');return}
   if(n!==n2){toast('تکرار رمز با رمز جدید یکسان نیست');return}
+  if(W()){
+    try{
+      await DivarApi.changePassword(o,n);
+      toast('رمز تغییر کرد');
+      ['pOld','pNew','pNew2'].forEach(i=>$('#'+i).value='');
+    }catch(e){toast('تغییر رمز نشد: '+(e&&e.message?e.message:'اتصال را بررسی کن'))}
+    return;
+  }
   const ok=await tryLogin(o);
   if(!ok){toast('رمز فعلی درست نیست');return}
   rec.settings.passHash=await sha(n);
@@ -438,6 +498,13 @@ async function enter(){
   try{
     await fetchRec();
   }catch(e){
+    if(W()&&e&&e.status===401){
+      /* نشست Worker منقضی شده؛ دوباره به دروازهٔ ورود */
+      sessionStorage.removeItem('ds_admin');
+      sessionStorage.removeItem('ds_token');
+      $('#gate').style.display='';
+      return;
+    }
     toast('اتصال به فضای ذخیره برقرار نشد؛ داده‌ها آفلاین است');
   }
   $('#gate').style.display='none';

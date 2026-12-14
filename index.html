@@ -54,11 +54,37 @@
     </div>
   </div>
 
+  <div class="notice" id="notice" hidden></div>
   <div class="chips" id="chips"></div>
   <div class="stories" id="stories"></div>
 
+  <section class="sec" id="featured" hidden>
+    <div class="sec-head"><h2>🔥 پربازدیدها</h2>
+      <span class="feat-nav">
+        <button class="icon-btn" id="featPrev" aria-label="قبلی"><svg class="icon"><use href="#i-chr"/></svg></button>
+        <button class="icon-btn" id="featNext" aria-label="بعدی"><svg class="icon"><use href="#i-chl"/></svg></button>
+      </span>
+    </div>
+    <div class="feat-row" id="featRow"></div>
+  </section>
+
   <div class="sec-head"><h2>آگهی‌های جدید</h2><span id="count"></span></div>
   <div class="grid" id="grid"></div>
+
+  <section class="sec" id="needsSec" hidden>
+    <div class="sec-head"><h2>🔎 نیازمندها</h2><span>چیزی دنبالش هستی؟ ثبت کن تا پیشنهاد بگیریم</span></div>
+    <div class="grid needs-grid" id="needsList"></div>
+  </section>
+
+  <section class="sec card trust" id="trustSec" hidden>
+    <h2>🤝 معاملهٔ امن در دیوار شهر</h2>
+    <div class="trust-grid">
+      <div><b>۱. ببین و بسنج</b><span>کالا را حضوری ببین و امتحان کن.</span></div>
+      <div><b>۲. حضوری بپرداز</b><span>پول را فقط هنگام تحویل بده.</span></div>
+      <div><b>۳. جای عمومی</b><span>قرار را در جای شلوغ بگذار.</span></div>
+      <div><b>۴. مشکوک؟ گزارش کن</b><span>به درخواست پیش‌پرداخت جواب نده.</span></div>
+    </div>
+  </section>
 </main>
 
 <footer>
@@ -95,7 +121,14 @@
     <h2>ثبت آگهی جدید</h2>
     <div class="field"><label>عنوان آگهی *</label><input id="fTitle" placeholder="مثلاً: پراید ۱۳۹۵ دوگانه‌سوز"></div>
     <div class="field"><label>دسته‌بندی</label><select id="fCat"></select></div>
+    <div class="field"><label>نوع آگهی</label><select id="fType">
+      <option value="sale">فروش</option>
+      <option value="give">رایگان</option>
+      <option value="loan">امانت</option>
+      <option value="exchange">معاوضه</option>
+    </select></div>
     <div class="field"><label>قیمت</label><input id="fPrice" placeholder="مثلاً: ۲۵۰ میلیون تومان (خالی = توافقی)"></div>
+    <div class="field"><label>محل (اختیاری)</label><input id="fLoc" placeholder="مثلاً: بازار مرکزی"></div>
     <div class="field"><label>شماره تماس *</label><input id="fPhone" inputmode="tel" placeholder="۰۹۱۲ ۳۴۵ ۶۷۸۹"></div>
     <div class="field"><label>توضیحات</label><textarea id="fDesc" placeholder="چند جمله دربارهٔ آگهی‌ات بنویس…"></textarea></div>
     <div class="field"><label>عکس آگهی (اختیاری)</label>
@@ -123,6 +156,8 @@
 
 <div class="toast" id="toast"><svg class="icon"><use href="#i-check"/></svg><span id="toastMsg"></span></div>
 
+<script src="api-config.js"></script>
+<script src="api.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -51,7 +51,12 @@ let remoteSettings={}; // تنظیمات سایت از JSONBin
 let myPending=[];     // آگهی‌های در انتظار تایید که همین مرورگر ثبت کرده
 let outbox=load('ds_outbox',[]);   // آگهی‌هایی که به‌خاطر قطعی اینترنت به سرور نرسیده‌اند و دوباره ارسال می‌شوند
 let storageFailed=false;
-const isPublic=a=>!a.status||a.status==='approved';   // آگهی بدون وضعیت = تاییدشده
+const isPublic=a=>!a.status||a.status==='approved';
+/* آدرس نهایی عکس آگهی: در حالت ورکر از /api/images/:id ، در حالت قدیمی خود رشته */
+function resolveImg(a){
+  if(a.imageId&&window.DivarApi&&DivarApi.isConfigured())return DivarApi.imageUrl(a.imageId);
+  return a.image||'';
+}   // آگهی بدون وضعیت = تاییدشده
 const allAds=()=>{
   if(STORAGE_OK)return [...(remoteAds||userAds)].filter(isPublic).sort((a,b)=>b.created-a.created);
   return [...userAds,...SAMPLE].sort((a,b)=>b.created-a.created);
@@ -73,6 +78,9 @@ function badgeHtml(a){
   if(a.badge==='urgent')h+='<span class="badge gold"><svg class="icon"><use href="#i-bolt"/></svg>فوری</span>';
   if(a.badge==='new')h+='<span class="badge teal">جدید</span>';
   if(a.cat==='needs')h+='<span class="badge soft"><svg class="icon"><use href="#i-search"/></svg>دنبالش هستم</span>';
+  if(a.type==='give')h+='<span class="badge teal">رایگان</span>';
+  if(a.type==='loan')h+='<span class="badge soft">امانت</span>';
+  if(a.type==='exchange')h+='<span class="badge gold">معاوضه</span>';
   if(activeSeller(a))h+='<span class="badge teal"><svg class="icon"><use href="#i-check"/></svg>فروشندهٔ فعال</span>';
   if(a.sample)h+='<span class="badge soft">نمونه</span>';
   return h;
@@ -105,11 +113,11 @@ function renderGrid(){
   $('#count').textContent=faNum(list.length)+' آگهی';
   $('#grid').innerHTML=list.length?list.map(a=>`
     <article class="card" data-id="${a.id}">
-      <div class="thumb">${a.image?`<img src="${esc(a.image)}" alt="" loading="lazy">`:''}</div>
+      <div class="thumb">${(()=>{const src=resolveImg(a);return src?`<img src="${esc(src)}" alt="" loading="lazy">`:''})()}</div>
       <div class="cbody">
         <div class="badges">${badgeHtml(a)}</div>
         <h3>${esc(a.title)}</h3>
-        <div class="cmeta">${esc(a.desc)}</div>
+        <div class="cmeta">${a.location?`<span class="loc">📍 ${esc(a.location)}</span> `:''}${esc(a.desc)}</div>
         <div class="cprice">${esc(a.price)}</div>
         <div class="cfoot">
           <span class="stat"><svg class="icon"><use href="#i-eye"/></svg>${faNum(viewsOf(a))}</span>
@@ -118,6 +126,74 @@ function renderGrid(){
       </div>
     </article>`).join(''):
     `<div class="empty"><svg class="icon"><use href="#i-search"/></svg><div>${STORAGE_OK&&remoteAds&&!remoteAds.length?'هنوز آگهی‌ای ثبت نشده؛ اولین نفر باش!':'آگهی‌ای با این مشخصات پیدا نشد.'}</div></div>`;
+}
+
+
+/* ---------- پربازدیدها (کاروسل) ---------- */
+function renderFeatured(){
+  const wrap=$('#featured');if(!wrap)return;
+  const ads=visibleAds().slice().sort((x,y)=>viewsOf(y)-viewsOf(x)).slice(0,8);
+  if(!ads.length){wrap.hidden=true;return}
+  wrap.hidden=false;
+  $('#featRow').innerHTML=ads.map(a=>{
+    const src=resolveImg(a);
+    return `<article class="card feat-card" data-id="${a.id}">
+      <div class="thumb fthumb">${src?`<img src="${esc(src)}" alt="" loading="lazy">`:''}</div>
+      <div class="cbody">
+        <h3>${esc(a.title)}</h3>
+        <div class="cprice">${esc(a.price)}</div>
+        <div class="cfoot"><span class="stat"><svg class="icon"><use href="#i-eye"/></svg>${faNum(viewsOf(a))}</span></div>
+      </div>
+    </article>`;
+  }).join('');
+  $('#featRow').querySelectorAll('.feat-card').forEach(el=>el.addEventListener('click',()=>openStory(el.dataset.id)));
+}
+function featScroll(dir){
+  const row=$('#featRow');if(!row)return;
+  row.scrollBy({left:dir*(row.clientWidth*0.8),behavior:'smooth'});
+}
+
+/* ---------- نیازمندها با تطبیق ---------- */
+function wordsOf(t){return String(t||'').toLocaleLowerCase('fa').replace(/[\u064B-\u065F]/g,'').split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>1)}
+function matchesFor(need,ads){
+  const nw=new Set(wordsOf(need.title));
+  if(!nw.size)return[];
+  return ads.filter(a=>a.id!==need.id&&a.cat!=='needs'&&a.status!=='rejected').map(a=>{
+    const aw=new Set(wordsOf(a.title+' '+a.desc));
+    const hit=[...nw].filter(w=>aw.has(w)).length;
+    return{a,hit};
+  }).filter(x=>x.hit>0).sort((x,y)=>y.hit-x.hit).slice(0,3).map(x=>x.a);
+}
+function renderNeeds(){
+  const wrap=$('#needsSec');if(!wrap)return;
+  const all=visibleAds();
+  const needs=all.filter(a=>a.cat==='needs');
+  if(!needs.length){wrap.hidden=true;return}
+  wrap.hidden=false;
+  $('#needsList').innerHTML=needs.map(n=>{
+    const m=matchesFor(n,all);
+    return `<article class="card need-card" data-id="${n.id}">
+      <div class="cbody">
+        <div class="badges">${badgeHtml(n)}</div>
+        <h3>${esc(n.title)}</h3>
+        ${n.desc?`<div class="cmeta">${esc(n.desc)}</div>`:''}
+        ${m.length?`<div class="need-matches"><b>پیشنهاد برای این نیاز:</b>${m.map(x=>`<button class="chip mini match-chip" data-id="${x.id}">${esc(x.title)}</button>`).join('')}</div>`:''}
+      </div>
+    </article>`;
+  }).join('');
+  $('#needsList').querySelectorAll('.need-card').forEach(el=>el.addEventListener('click',e=>{
+    if(e.target.closest('.match-chip'))return;
+    openStory(el.dataset.id);
+  }));
+  $('#needsList').querySelectorAll('.match-chip').forEach(el=>el.addEventListener('click',e=>{
+    e.stopPropagation();openStory(el.dataset.id);
+  }));
+}
+
+/* ---------- راهنمای اعتماد ---------- */
+function renderTrust(){
+  const t=$('#trustSec');if(!t)return;
+  t.hidden=!visibleAds().length;
 }
 
 /* ---------- story ---------- */
@@ -137,12 +213,14 @@ function showStory(){
     save('ds_seen',seenAds);
     extraViews[a.id]=(extraViews[a.id]||0)+1;
     save('ds_views',extraViews);
+    if(window.DivarApi&&DivarApi.isConfigured()&&!a.sample){DivarApi.addView(a.id).catch(()=>{})}
     renderGrid();
   }
   $('#svCat').textContent=catOf(a.cat).label+(a.sample?' · نمونه':'');
   $('#svBadges').innerHTML=badgeHtml(a);
   const im=$('#svImg');
-  if(a.image){im.src=a.image;im.classList.add('show')}else{im.classList.remove('show');im.src=''}
+  const src=resolveImg(a);
+  if(src){im.src=src;im.classList.add('show')}else{im.classList.remove('show');im.src=''}
   $('#svTitle').textContent=a.title;
   $('#svDesc').textContent=a.desc;
   $('#svPrice').textContent=a.price;
@@ -170,8 +248,11 @@ function compressImage(src,cb){
       c.getContext('2d').drawImage(img,0,0,c.width,c.height);
       return c.toDataURL('image/jpeg',q);
     };
-    let d=make(640,.62);
-    if(d.length>150000)d=make(480,.55);   // اگر بزرگ ماند، فشرده‌تر
+    // کیفیت خوب با حجم کم: اول ۱۲۸۰px و کیفیت ۷۵٪، اگر بزرگ ماند پله‌پله فشرده‌تر
+    let d=make(1280,.75);
+    if(d.length>250000)d=make(1024,.62);
+    if(d.length>250000)d=make(800,.55);
+    if(d.length>250000)d=make(640,.48);
     cb(d);
   };
   img.src=src;
@@ -203,8 +284,10 @@ async function submitAd(){
   const price=$('#fPrice').value.trim()||'توافقی';
   const phone=$('#fPhone').value.trim();
   const desc=$('#fDesc').value.trim()||'بدون توضیح';
+  const type=$('#fType').value||'sale';
+  const location=$('#fLoc').value.trim();
   if(!title||!phone){toast('عنوان و شماره تماس الزامی است');return}
-  const ad={id:'u'+Date.now(),cat,title,price,phone,desc,views:0,created:Date.now(),badge:'new'};
+  const ad={id:'u'+Date.now(),cat,title,price,phone,desc,type,location,views:0,created:Date.now(),badge:'new'};
   if(STORAGE_OK)ad.status='pending';   // در حالت ابری، آگهی پس از تایید مدیر نمایش داده می‌شود
   if(photoData){
     const key=(remoteSettings||{}).imgbbKey;
@@ -224,7 +307,28 @@ async function submitAd(){
   }
   closeModal();
   setPhoto(null);
-  ['fTitle','fPrice','fPhone','fDesc'].forEach(i=>$('#'+i).value='');
+  ['fTitle','fPrice','fPhone','fDesc','fLoc'].forEach(i=>$('#'+i).value='');
+  $('#fType').value='sale';
+  /* حالت Worker: عکس در D1 آپلود و آگهی به Worker ثبت می‌شود */
+  if(window.DivarApi&&DivarApi.isConfigured()){
+    myPending.unshift(ad);
+    renderGrid();renderStories();
+    toast('در حال ذخیره…');
+    (async()=>{
+      try{
+        if(photoData){
+          const up=await DivarApi.uploadImage(photoData);
+          ad.imageId=up.id;
+        }
+        await DivarApi.submitAd({title:ad.title,cat:ad.cat,price:ad.price,phone:ad.phone,desc:ad.desc,type:ad.type,location:ad.location,imageId:ad.imageId||'',image:''});
+        toast('آگهی ثبت شد و پس از تایید مدیر نمایش داده می‌شود');
+      }catch(e){
+        outbox.push(ad);save('ds_outbox',outbox);
+        toast('اینترنت قطع بود؛ آگهی در صف ارسال قرار گرفت و خودکار فرستاده می‌شود');
+      }
+    })();
+    return;
+  }
   if(STORAGE_OK){
     (remoteAds=remoteAds||[]).unshift(ad);
     myPending.unshift(ad);
@@ -261,7 +365,20 @@ async function saveAds(){
 }
 /* آگهی‌های صف‌شده را دوباره به سرور می‌فرستد؛ با موفقیت صف خالی می‌شود */
 async function flushOutbox(){
-  if(!STORAGE_OK||!outbox.length)return;
+  if(!outbox.length)return;
+  /* حالت ورکر: هر آگهی صف‌شده با POST دوباره فرستاده می‌شود */
+  if(window.DivarApi&&DivarApi.isConfigured()){
+    const remain=[];
+    for(const ad of outbox){
+      try{
+        await DivarApi.submitAd({title:ad.title,cat:ad.cat,price:ad.price,phone:ad.phone,desc:ad.desc,type:ad.type||'sale',location:ad.location||'',imageId:ad.imageId||'',image:ad.image&&ad.image.startsWith('data:')?ad.image:''});
+      }catch(e){remain.push(ad)}
+    }
+    outbox=remain;save('ds_outbox',outbox);
+    if(!remain.length){myPending=[];renderGrid()}
+    return;
+  }
+  if(!STORAGE_OK)return;
   const ids=new Set((remoteAds||[]).map(a=>a.id));
   const add=outbox.filter(a=>!ids.has(a.id));
   if(!add.length){outbox=[];save('ds_outbox',outbox);return}
@@ -274,10 +391,36 @@ function applySettings(){
   const s=remoteSettings||{};
   if(s.siteTitle){
     const t=document.querySelector('.logo b');if(t)t.textContent=s.siteTitle;
-    document.title=s.siteTitle;
+    document.title=s.siteTitle+' | آگهی‌های شهر';
+  }
+  const n=$('#notice');
+  if(n){
+    if(s.notice){n.textContent=s.notice;n.hidden=false}
+    else n.hidden=true;
   }
 }
 async function loadAds(){
+  /* حالت Worker (کلودفلر + D1/KV): منبع اصلی آگهی‌ها و تنظیمات */
+  if(window.DivarApi&&DivarApi.isConfigured()){
+    try{
+      const [adsRes,setRes]=await Promise.all([DivarApi.listAds('approved'),DivarApi.publicSettings()]);
+      remoteAds=Array.isArray(adsRes.ads)?adsRes.ads:[];
+      remoteSettings=setRes.settings||{};
+      userAds=remoteAds.slice();
+      save('ds_ads',userAds);
+      storageFailed=false;
+      applySettings();
+      myPending=outbox.filter(a=>!remoteAds.some(r=>r.id===a.id));
+      flushOutbox();
+    }catch(e){
+      storageFailed=true;
+      userAds=load('ds_ads',[]);
+      myPending=outbox.filter(a=>!userAds.some(r=>r.id===a.id));
+      toast('اتصال به سرور برقرار نشد؛ آگهی‌ها آفلاین نمایش داده می‌شوند');
+    }
+    renderAll();
+    return;
+  }
   if(!STORAGE_OK){renderAll();return}
   try{
     const res=await fetch(JSONBIN_URL+'/latest',{headers:binHeader()});
@@ -301,7 +444,7 @@ async function loadAds(){
   }
   renderAll();
 }
-function renderAll(){renderChips();renderStories();renderGrid()}
+function renderAll(){renderChips();renderStories();renderGrid();renderFeatured();renderNeeds();renderTrust()}
 
 /* ---------- share / toast / theme ---------- */
 /* ارسال مستقیم به ایتایار بدون CORS (سرور ایرانی؛ درخواست ساده از اینترنت ایران رد می‌شود) */
@@ -444,6 +587,8 @@ $('#svShare').addEventListener('click',()=>{
   if(a)shareEitaa(a.title+' — '+a.price+'\n'+listingUrl(a.id));
 });
 $('#shareBtn').addEventListener('click',()=>shareEitaa());
+$('#featPrev').addEventListener('click',()=>featScroll(1));
+$('#featNext').addEventListener('click',()=>featScroll(-1));
 $('#newBtn').addEventListener('click',openModal);
 $('#mCancel').addEventListener('click',closeModal);
 $('#mSave').addEventListener('click',submitAd);

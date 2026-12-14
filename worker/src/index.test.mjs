@@ -1,478 +1,333 @@
+/* آزمون‌های Worker دیوار شهر — D1 و KV ساختگی درون حافظه */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from './index.mjs';
+import { handleRequest } from './index.mjs';
 
-const originalFetch = globalThis.fetch;
-const secret = 'never-return-this-eitaa-token';
-
-function setup(initial = {}) {
-  let record = {
-    ads: [],
-    settings: {
-      siteTitle: 'هم‌محله',
-      welcomeMessage: '',
-      eitaaLink: '',
-      eitaaChatId: '',
-      eitaaGroupId: '',
-      eitaaToChannel: false,
-      eitaaToGroup: false,
-      notifyNewAds: false,
-      autoPostApproved: false,
-      notifyMatchedNeeds: false
-    },
-    ...initial
-  };
-  const requests = [];
-  globalThis.fetch = async (input, options = {}) => {
-    const url = new URL(input);
-    requests.push({ url, options });
-    if (url.hostname === 'api.jsonbin.io') {
-      if (options.method === 'PUT') {
-        record = JSON.parse(options.body);
-        return Response.json({ record });
+/* ---------- ساختگی D1 ---------- */
+function fakeD1() {
+  const tables = { ads: [], images: [] };
+  const exec = async () => ({});
+  const prepare = (sql) => ({
+    bind(...params) { this.params = params; return this; },
+    async first() {
+      if (/FROM ads WHERE id = \?/.test(sql)) {
+        return tables.ads.find((row) => row.id === this.params[0]) || null;
       }
-      return Response.json({ record });
-    }
-    if (url.hostname === 'eitaayar.ir') return Response.json({ ok: true });
-    if (url.hostname === 'api.imgbb.com') {
-      return Response.json({ success: true, data: { url: 'https://i.ibb.co/example/listing.webp' } });
-    }
-    throw new Error('Unexpected mocked request');
-  };
-  return {
-    env: {
-      ALLOWED_ORIGINS: 'https://metabolicbit-jpg.github.io',
-      ADMIN_PASSWORD: 'a-secure-test-password',
-      JSONBIN_BIN_ID: 'test-bin-id',
-      JSONBIN_MASTER_KEY: 'test-jsonbin-secret',
-      EITAA_BOT_TOKEN: secret
+      if (/FROM images WHERE id = \?/.test(sql)) {
+        return tables.images.find((row) => row.id === this.params[0]) || null;
+      }
+      return null;
     },
-    requests,
-    getRecord: () => record
+    async all() {
+      let rows = [...tables.ads];
+      if (/WHERE status = \?/.test(sql)) rows = rows.filter((row) => row.status === this.params[0]);
+      if (/ORDER BY created DESC/.test(sql)) rows.sort((a, b) => b.created - a.created);
+      return { results: rows };
+    },
+    async run() {
+      if (/INSERT INTO ads/.test(sql)) {
+        const [id, status, cat, created, views, data] = this.params;
+        const existing = tables.ads.findIndex((row) => row.id === id);
+        const row = { id, status, cat, created, views, data };
+        if (existing >= 0) tables.ads[existing] = row; else tables.ads.push(row);
+      }
+      if (/INSERT INTO images/.test(sql)) {
+        tables.images.push({ id: this.params[0], mime: this.params[1], bytes: this.params[2], created: this.params[3] });
+      }
+      if (/DELETE FROM ads/.test(sql)) {
+        tables.ads = tables.ads.filter((row) => row.id !== this.params[0]);
+      }
+      if (/DELETE FROM images/.test(sql)) {
+        tables.images = tables.images.filter((row) => row.id !== this.params[0]);
+      }
+      return { success: true };
+    }
+  });
+  return { exec, prepare, _tables: tables };
+}
+
+/* ---------- ساختگی KV ---------- */
+function fakeKV() {
+  const store = new Map();
+  return {
+    async get(key) { return store.get(key) ?? null; },
+    async put(key, value, options) { store.set(key, value); },
+    _store: store
   };
 }
 
-function request(path, method = 'GET', body, authorization) {
-  const headers = { Origin: 'https://metabolicbit-jpg.github.io' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (authorization) headers.Authorization = authorization;
-  return new Request('https://worker.example' + path, {
+const ENV = () => ({
+  DB: fakeD1(),
+  KV: fakeKV(),
+  ADMIN_PASSWORD: 'test-password-123',
+  ALLOWED_ORIGINS: 'https://sandooghdar.github.io'
+});
+
+const REQ = (path, options = {}) => new Request('https://divar.test' + path, options);
+
+function authed(method, path, body, token, env) {
+  return REQ(path, {
     method,
-    headers,
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, Origin: 'https://sandooghdar.github.io' },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
 }
 
-test.afterEach(() => {
-  globalThis.fetch = originalFetch;
-});
-
-test('public endpoint returns only approved listings with CORS enabled', async () => {
-  const context = setup({
-    ads: [
-      { id: 'a', title: 'تأییدشده', category: 'home', location: 'تهران', price: 10, status: 'approved' },
-      { id: 'b', title: 'در انتظار', category: 'home', location: 'تهران', price: 20, status: 'pending' }
-    ]
-  });
-
-  const response = await worker.fetch(request('/api/ads'), context.env);
-  const payload = await response.json();
-
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'https://metabolicbit-jpg.github.io');
-  assert.deepEqual(payload.ads.map((item) => item.id), ['a']);
-});
-
-test('admin endpoints reject requests without the configured password', async () => {
-  const context = setup();
-  const response = await worker.fetch(request('/api/admin/ads'), context.env);
-  assert.equal(response.status, 401);
-});
-
-test('public submissions remain pending until an authenticated admin approves them', async () => {
-  const context = setup();
-  const submitted = await worker.fetch(request('/api/ads', 'POST', {
-    title: 'دوچرخه',
-    category: 'sport',
-    location: 'شیراز',
-    price: 100
-  }), context.env);
-  const created = await submitted.json();
-  assert.equal(submitted.status, 201);
-  assert.equal(created.ad.status, 'pending');
-
-  const authorization = 'Bearer a-secure-test-password';
-  const approved = await worker.fetch(request(
-    '/api/admin/ads/' + encodeURIComponent(created.ad.id),
-    'PATCH',
-    { status: 'approved' },
-    authorization
-  ), context.env);
-  assert.equal(approved.status, 200);
-
-  const publicResponse = await worker.fetch(request('/api/ads'), context.env);
-  const publicPayload = await publicResponse.json();
-  assert.deepEqual(publicPayload.ads.map((item) => item.id), [created.ad.id]);
-});
-
-test('Eitaa token is used server-side and never returned in API output', async () => {
-  const context = setup({
-    settings: {
-      siteTitle: 'هم‌محله',
-      welcomeMessage: '',
-      eitaaLink: '',
-      eitaaChatId: '@test_channel',
-      eitaaGroupId: '',
-      eitaaToChannel: true,
-      eitaaToGroup: false,
-      notifyNewAds: false,
-      autoPostApproved: false
-    }
-  });
-  const response = await worker.fetch(request(
-    '/api/admin/integrations/eitaa/test',
-    'POST',
-    {},
-    'Bearer a-secure-test-password'
-  ), context.env);
-
-  assert.equal(response.status, 200);
-  const payload = await response.text();
-  assert.equal(payload.includes(secret), false);
-  assert.equal(context.requests[1].url.hostname, 'eitaayar.ir');
-  assert.equal(context.requests[1].url.pathname.includes(secret), true);
-});
-
-test('admin can test a specific configured Eitaa destination without exposing the token', async () => {
-  const context = setup({
-    settings: {
-      siteTitle: 'هم‌محله',
-      welcomeMessage: '',
-      eitaaLink: '',
-      eitaaChatId: '@test_channel',
-      eitaaGroupId: '',
-      eitaaToChannel: false,
-      eitaaToGroup: false,
-      notifyNewAds: false,
-      autoPostApproved: false
-    }
-  });
-  const response = await worker.fetch(request(
-    '/api/admin/integrations/eitaa/test',
-    'POST',
-    { target: 'channel' },
-    'Bearer a-secure-test-password'
-  ), context.env);
-
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { connected: true, destinations: 1 });
-});
-
-test('imgbb integration test uses its secret server-side and reports no credential', async () => {
-  const context = setup();
-  context.env.IMGBB_API_KEY = 'test-imgbb-secret';
-  const response = await worker.fetch(request(
-    '/api/admin/integrations/imgbb/test',
-    'POST',
-    {},
-    'Bearer a-secure-test-password'
-  ), context.env);
-
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { connected: true });
-  assert.equal(context.requests[0].url.searchParams.get('key'), 'test-imgbb-secret');
-});
-
-test('listing image URLs require HTTPS and request-only categories are rejected', async () => {
-  const context = setup();
-  const invalid = await worker.fetch(request('/api/ads', 'POST', {
-    title: 'مورد نیاز',
-    category: 'needs',
-    location: 'شیراز',
-    price: 0,
-    imageUrl: 'http://example.com/image.jpg'
-  }), context.env);
-  assert.equal(invalid.status, 400);
-
-  const invalidCategory = await worker.fetch(request('/api/ads', 'POST', {
-    title: 'مورد نیاز',
-    category: 'needs',
-    location: 'شیراز',
-    price: 0
-  }), context.env);
-  assert.equal(invalidCategory.status, 400);
-  const legacyExchangeCategory = await worker.fetch(request('/api/ads', 'POST', {
-    title: 'مورد معاوضه',
-    category: 'exchange',
-    location: 'شیراز',
-    listingType: 'exchange',
-    price: 0
-  }), context.env);
-  assert.equal(legacyExchangeCategory.status, 400);
-});
-
-test('legacy needs-category listings remain readable but new exact-address listings are rejected', async () => {
-  const context = setup({
-    ads: [{
-      id: 'legacy',
-      title: 'آگهی قدیمی',
-      category: 'needs',
-      location: 'شیراز',
-      price: 0,
-      status: 'approved'
-    }]
-  });
-  const publicResponse = await worker.fetch(request('/api/ads'), context.env);
-  assert.equal(publicResponse.status, 200);
-  assert.equal((await publicResponse.json()).ads[0].category, 'needs');
-
-  const address = await worker.fetch(request('/api/ads', 'POST', {
-    title: 'کالای سالم',
-    category: 'home',
-    location: 'شیراز، خیابان نمونه، پلاک ۱۲',
-    price: 10
-  }), context.env);
-  assert.equal(address.status, 400);
-});
-
-test('give, loan and exchange listing types require zero price', async () => {
-  const context = setup();
-  const created = await worker.fetch(request('/api/ads', 'POST', {
-    title: 'کتاب‌های کودک',
-    category: 'hobby',
-    location: 'تهران، محلهٔ مرکزی',
-    listingType: 'loan',
-    price: 0,
-    phone: '۰۹۱۲۳۴۵۶۷۸۹',
-    localDelivery: true
-  }), context.env);
-  const payload = await created.json();
-  assert.equal(created.status, 201);
-  assert.equal(payload.ad.listingType, 'loan');
-  assert.equal(payload.ad.phone, '09123456789');
-  assert.equal(payload.ad.localDelivery, true);
-
-  const exchange = await worker.fetch(request('/api/ads', 'POST', {
-    title: 'کتاب در ازای ابزار',
-    category: 'hobby',
-    location: 'تهران',
-    listingType: 'exchange',
-    price: 0
-  }), context.env);
-  assert.equal(exchange.status, 201);
-  assert.equal((await exchange.json()).ad.listingType, 'exchange');
-
-  const invalidPrice = await worker.fetch(request('/api/ads', 'POST', {
-    title: 'کتاب‌های کودک',
-    category: 'hobby',
-    location: 'تهران',
-    listingType: 'give',
-    price: 100
-  }), context.env);
-  assert.equal(invalidPrice.status, 400);
-});
-
-test('suspicious and duplicate listing flags require explicit acknowledgement before approval', async () => {
-  const context = setup({
-    ads: [{
-      id: 'existing',
-      title: 'دوچرخه کوهستان سالم',
-      category: 'sport',
-      location: 'شیراز',
-      price: 1000,
-      listingType: 'sale',
-      status: 'approved'
-    }, ...[1, 2, 3].map((id) => ({
-      id: 'reference-' + id,
-      title: 'مورد ورزشی ' + id,
-      category: 'sport',
-      location: 'شیراز',
-      price: 1000,
-      listingType: 'sale',
-      status: 'approved'
-    }))]
-  });
-  const created = await worker.fetch(request('/api/ads', 'POST', {
-    title: 'دوچرخه کوهستان سالم',
-    description: 'برای ارسال کد تایید بیعانه واریز کنید',
-    category: 'sport',
-    location: 'شیراز',
-    price: 10000
-  }), context.env);
-  const { ad } = await created.json();
-  assert.equal(created.status, 201);
-  assert.deepEqual(ad.reviewFlags.sort(), ['possible_duplicate', 'suspicious_text', 'unusual_price']);
-
-  const authorization = 'Bearer a-secure-test-password';
-  const denied = await worker.fetch(request(
-    '/api/admin/ads/' + encodeURIComponent(ad.id),
-    'PATCH',
-    { status: 'approved' },
-    authorization
-  ), context.env);
-  assert.equal(denied.status, 409);
-
-  const acknowledged = await worker.fetch(request(
-    '/api/admin/ads/' + encodeURIComponent(ad.id),
-    'PATCH',
-    { status: 'approved', reviewAcknowledged: true },
-    authorization
-  ), context.env);
-  assert.equal(acknowledged.status, 200);
-});
-
-test('listing image upload validates WebP signature and returns a hosted HTTPS URL', async () => {
-  const context = setup();
-  context.env.IMGBB_API_KEY = 'test-imgbb-secret';
-  const form = new FormData();
-  form.set('image', new Blob([
-    new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])
-  ], { type: 'image/webp' }), 'listing.webp');
-  const response = await worker.fetch(new Request('https://worker.example/api/images', {
+async function login(env) {
+  const res = await handleRequest(REQ('/api/admin/auth', {
     method: 'POST',
-    headers: { Origin: 'https://metabolicbit-jpg.github.io' },
-    body: form
-  }), context.env);
-  assert.equal(response.status, 201);
-  assert.deepEqual(await response.json(), { imageUrl: 'https://i.ibb.co/example/listing.webp' });
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'test-password-123' })
+  }), env);
+  const data = await res.json();
+  return data.token;
+}
+
+const SAMPLE_AD = {
+  title: 'پراید ۱۳۹۵ دوگانه‌سوز',
+  cat: 'vehicles',
+  price: '۲۵۰ میلیون تومان',
+  phone: '09123456789',
+  desc: 'بیمه کامل، موتور سالم',
+  type: 'sale',
+  location: 'مرکز شهر'
+};
+
+test('health پاسخ می‌دهد', async () => {
+  const env = ENV();
+  const res = await handleRequest(REQ('/api/health'), env);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.ok, true);
 });
 
-test('public need requests stay pending until admin approval and public responses omit private fields', async () => {
-  const context = setup();
-  const submitted = await worker.fetch(request('/api/needs', 'POST', {
-    title: 'دوچرخه شهری',
-    category: 'sport',
-    location: 'شیراز',
-    maxPrice: 5000000,
-    phone: 'must-not-be-saved'
-  }), context.env);
-  const created = await submitted.json();
-  assert.equal(submitted.status, 201);
-  assert.equal(created.need.status, 'pending');
-  assert.equal('phone' in created.need, false);
+test('ثبت آگهی در D1 و خواندن فهرست', async () => {
+  const env = ENV();
+  const post = await handleRequest(REQ('/api/ads', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(SAMPLE_AD)
+  }), env);
+  assert.equal(post.status, 201);
+  const created = (await post.json()).ad;
+  assert.equal(created.status, 'pending');
 
-  const publicBeforeApproval = await worker.fetch(request('/api/needs'), context.env);
-  assert.deepEqual((await publicBeforeApproval.json()).needs, []);
-
-  const authorization = 'Bearer a-secure-test-password';
-  const approved = await worker.fetch(request(
-    '/api/admin/needs/' + encodeURIComponent(created.need.id),
-    'PATCH',
-    { status: 'approved' },
-    authorization
-  ), context.env);
-  assert.equal(approved.status, 200);
-
-  const publicAfterApproval = await worker.fetch(request('/api/needs'), context.env);
-  const publicPayload = await publicAfterApproval.json();
-  assert.deepEqual(publicPayload.needs.map((need) => need.id), [created.need.id]);
-  assert.equal('phone' in publicPayload.needs[0], false);
+  const list = await handleRequest(REQ('/api/ads?status=pending'), env);
+  const ads = (await list.json()).ads;
+  assert.equal(ads.length, 1);
+  assert.equal(ads[0].title, SAMPLE_AD.title);
 });
 
-test('approving a matching ad reports the match and notifies the configured Eitaa group', async () => {
-  const context = setup({
-    ads: [{
-      id: 'ad-1',
-      title: 'دوچرخهٔ شهری سالم',
-      category: 'sport',
-      location: 'شیراز، مرکز',
-      price: 4500000,
-      status: 'pending'
-    }],
-    needs: [{
-      id: 'need-1',
-      title: 'دوچرخه شهری',
-      category: 'sport',
-      location: 'شیراز',
-      maxPrice: 5000000,
-      status: 'approved'
-    }],
-    settings: {
-      siteTitle: 'هم‌محله',
-      welcomeMessage: '',
-      eitaaLink: '',
-      eitaaChatId: '',
-      eitaaGroupId: '@admin_group',
-      eitaaToChannel: false,
-      eitaaToGroup: false,
-      notifyNewAds: false,
-      autoPostApproved: false,
-      notifyMatchedNeeds: true
-    }
-  });
-  const response = await worker.fetch(request(
-    '/api/admin/ads/ad-1',
-    'PATCH',
-    { status: 'approved' },
-    'Bearer a-secure-test-password'
-  ), context.env);
-  const payload = await response.json();
-
-  assert.equal(response.status, 200);
-  assert.equal(payload.matchingNeeds, 1);
-  assert.deepEqual(payload.needNotification, { sent: true });
-  assert.equal(context.requests.some((entry) => entry.url.hostname === 'eitaayar.ir'), true);
+test('آگهی در وضعیت پیش‌فرض تاییدشده نمایش داده نمی‌شود', async () => {
+  const env = ENV();
+  await handleRequest(REQ('/api/ads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(SAMPLE_AD)
+  }), env);
+  const list = await handleRequest(REQ('/api/ads'), env);
+  assert.equal((await list.json()).ads.length, 0);
 });
 
-test('enabled matched-need alerts report a missing Eitaa destination', async () => {
-  const context = setup({
-    ads: [{
-      id: 'ad-1',
-      title: 'دوچرخهٔ شهری سالم',
-      category: 'sport',
-      location: 'شیراز، مرکز',
-      price: 4500000,
-      status: 'pending'
-    }],
-    needs: [{
-      id: 'need-1',
-      title: 'دوچرخه شهری',
-      category: 'sport',
-      location: 'شیراز',
-      maxPrice: 5000000,
-      status: 'approved'
-    }],
-    settings: {
-      siteTitle: 'هم‌محله',
-      welcomeMessage: '',
-      eitaaLink: '',
-      eitaaChatId: '',
-      eitaaGroupId: '',
-      eitaaToChannel: false,
-      eitaaToGroup: false,
-      notifyNewAds: false,
-      autoPostApproved: false,
-      notifyMatchedNeeds: true
-    }
-  });
-  const response = await worker.fetch(request(
-    '/api/admin/ads/ad-1',
-    'PATCH',
-    { status: 'approved' },
-    'Bearer a-secure-test-password'
-  ), context.env);
-  const payload = await response.json();
-
-  assert.equal(response.status, 200);
-  assert.equal(payload.matchingNeeds, 1);
-  assert.match(payload.needNotification.error, /شناسهٔ گروه ایتا/);
+test('آگهی بی‌عنوان رد می‌شود', async () => {
+  const env = ENV();
+  const res = await handleRequest(REQ('/api/ads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...SAMPLE_AD, title: '' })
+  }), env);
+  assert.equal(res.status, 400);
 });
 
-test('need requests reject unsupported categories and non-positive invalid budgets', async () => {
-  const context = setup();
-  const invalidCategory = await worker.fetch(request('/api/needs', 'POST', {
-    title: 'چیزی لازم دارم',
-    category: 'needs',
-    location: '',
-    maxPrice: 100
-  }), context.env);
-  assert.equal(invalidCategory.status, 400);
+test('آدرس دقیق پستی رد می‌شود', async () => {
+  const env = ENV();
+  const res = await handleRequest(REQ('/api/ads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...SAMPLE_AD, desc: 'خیابان فردوسی پلاک ۱۲' })
+  }), env);
+  assert.equal(res.status, 400);
+});
 
-  const invalidBudget = await worker.fetch(request('/api/needs', 'POST', {
-    title: 'دوچرخه',
-    category: 'sport',
-    location: '',
-    maxPrice: -1
-  }), context.env);
-  assert.equal(invalidBudget.status, 400);
+test('پرچم آگهی مشکوک (درخواست رمز/کارت) ثبت می‌شود', async () => {
+  const env = ENV();
+  const res = await handleRequest(REQ('/api/ads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...SAMPLE_AD, desc: 'برای هماهنگی اطلاعات کارت را بفرستید' })
+  }), env);
+  const ad = (await res.json()).ad;
+  assert.ok(ad.reviewFlags.includes('suspicious_text'));
+});
+
+test('پرچم قیمت غیرعادی با حداقل ۴ آگهی مرجع', async () => {
+  const env = ENV();
+  for (let i = 0; i < 4; i += 1) {
+    await handleRequest(REQ('/api/ads', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...SAMPLE_AD, title: 'پراید مدل ' + i, price: '۱۰۰ میلیون تومان' })
+    }), env);
+    /* تایید دستی برای مرجع قیمت */
+    const list = await handleRequest(REQ('/api/admin/ads?status=pending'), {
+      ...env, KV: env.KV
+    }).catch(() => null);
+    void list;
+  }
+  const token = await login(env);
+  const pending = await handleRequest(authed('GET', '/api/admin/ads?status=all', undefined, token, env), env);
+  const ads = (await pending.json()).ads;
+  for (const ad of ads.filter((a) => a.status === 'pending')) {
+    await handleRequest(authed('PATCH', '/api/admin/ads/' + ad.id, { status: 'approved' }, token, env), env);
+  }
+  const res = await handleRequest(REQ('/api/ads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...SAMPLE_AD, title: 'پراید بی‌قیمت', price: '۵ میلیون تومان' })
+  }), env);
+  const ad = (await res.json()).ad;
+  assert.ok(ad.reviewFlags.includes('unusual_price'));
+});
+
+test('پرچم آگهی تکراری با شباهت عنوان', async () => {
+  const env = ENV();
+  await handleRequest(REQ('/api/ads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(SAMPLE_AD)
+  }), env);
+  const res = await handleRequest(REQ('/api/ads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...SAMPLE_AD, phone: '09121112222' })
+  }), env);
+  const ad = (await res.json()).ad;
+  assert.ok(ad.reviewFlags.includes('possible_duplicate'));
+});
+
+test('ورود مدیر توکن می‌دهد و رمز غلط رد می‌شود', async () => {
+  const env = ENV();
+  const bad = await handleRequest(REQ('/api/admin/auth', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'wrong-password' })
+  }), env);
+  assert.equal(bad.status, 401);
+  const token = await login(env);
+  assert.ok(token.length >= 16);
+});
+
+test('مسیرهای مدیر بدون توکن ۴۰۱ می‌دهند', async () => {
+  const env = ENV();
+  const res = await handleRequest(REQ('/api/admin/ads'), env);
+  assert.equal(res.status, 401);
+});
+
+test('تایید آگهی توسط مدیر آن را عمومی می‌کند', async () => {
+  const env = ENV();
+  const token = await login(env);
+  const post = await handleRequest(REQ('/api/ads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(SAMPLE_AD)
+  }), env);
+  const { ad } = await post.json();
+  await handleRequest(authed('PATCH', '/api/admin/ads/' + ad.id, { status: 'approved' }, token, env), env);
+  const list = await handleRequest(REQ('/api/ads'), env);
+  const ads = (await list.json()).ads;
+  assert.equal(ads.length, 1);
+  assert.equal(ads[0].status, 'approved');
+});
+
+test('حذف آگهی توسط مدیر', async () => {
+  const env = ENV();
+  const token = await login(env);
+  const post = await handleRequest(REQ('/api/ads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(SAMPLE_AD)
+  }), env);
+  const { ad } = await post.json();
+  const del = await handleRequest(authed('DELETE', '/api/admin/ads/' + ad.id, undefined, token, env), env);
+  assert.equal(del.status, 200);
+  const list = await handleRequest(REQ('/api/ads?status=all'), env);
+  assert.equal((await list.json()).ads.length, 0);
+});
+
+test('بازدید آگهی شمرده می‌شود', async () => {
+  const env = ENV();
+  const post = await handleRequest(REQ('/api/ads', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(SAMPLE_AD)
+  }), env);
+  const { ad } = await post.json();
+  await handleRequest(REQ('/api/ads/' + ad.id + '/view', { method: 'POST' }), env);
+  const single = await handleRequest(REQ('/api/ads/' + ad.id), env);
+  assert.equal((await single.json()).ad.views, 1);
+});
+
+test('آپلود و سرو عکس در D1', async () => {
+  const env = ENV();
+  /* پیکسل PNG یک‌در یک */
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const up = await handleRequest(REQ('/api/upload', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: png })
+  }), env);
+  assert.equal(up.status, 201);
+  const { id } = await up.json();
+  const img = await handleRequest(REQ('/api/images/' + id), env);
+  assert.equal(img.status, 200);
+  assert.equal(img.headers.get('Content-Type'), 'image/png');
+  const buf = new Uint8Array(await img.arrayBuffer());
+  assert.equal(buf[0], 0x89); /* امضای PNG */
+});
+
+test('عکس غیر معتبر رد می‌شود', async () => {
+  const env = ENV();
+  const res = await handleRequest(REQ('/api/upload', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: 'data:text/html;base64,PGI+' })
+  }), env);
+  assert.equal(res.status, 400);
+});
+
+test('تنظیمات در KV ذخیره و فقط فیلدهای عمومی بیرون می‌دهند', async () => {
+  const env = ENV();
+  const token = await login(env);
+  await handleRequest(authed('PUT', '/api/admin/settings', { siteTitle: 'دیوار شهر', eitaaToken: 'secret' }, token, env), env);
+  const pub = await handleRequest(REQ('/api/settings'), env);
+  const { settings } = await pub.json();
+  assert.equal(settings.siteTitle, 'دیوار شهر');
+  assert.equal(settings.eitaaToken, undefined);
+});
+
+test('CORS برای مبدأ مجاز ست می‌شود', async () => {
+  const env = ENV();
+  const res = await handleRequest(REQ('/api/health', {
+    headers: { Origin: 'https://sandooghdar.github.io' }
+  }), env);
+  assert.equal(res.headers.get('Access-Control-Allow-Origin'), 'https://sandooghdar.github.io');
+});
+
+test('CORS برای مبدأ ناشناس ست نمی‌شود', async () => {
+  const env = ENV();
+  const res = await handleRequest(REQ('/api/health', {
+    headers: { Origin: 'https://evil.example' }
+  }), env);
+  assert.equal(res.headers.get('Access-Control-Allow-Origin'), null);
+});
+
+test('تغییر رمز مدیریت از پنل و ورود با رمز جدید', async () => {
+  const env = ENV();
+  const token = await login(env);
+  const badOld = await handleRequest(authed('POST', '/api/admin/password', { oldPassword: 'wrong-pass', newPassword: 'new-pass-12345' }, token), env);
+  assert.equal(badOld.status, 401);
+  const ok = await handleRequest(authed('POST', '/api/admin/password', { oldPassword: 'test-password-123', newPassword: 'new-pass-12345' }, token), env);
+  assert.equal(ok.status, 200);
+  /* رمز محیط حذف می‌شود تا فقط passHash ذخیره‌شده ملاک باشد */
+  delete env.ADMIN_PASSWORD;
+  const withNew = await handleRequest(REQ('/api/admin/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'new-pass-12345' })
+  }), env);
+  assert.equal(withNew.status, 200);
+  const data = await withNew.json();
+  assert.ok(data.token);
+  const withOld = await handleRequest(REQ('/api/admin/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'test-password-123' })
+  }), env);
+  assert.equal(withOld.status, 401);
 });
