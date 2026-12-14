@@ -372,7 +372,7 @@ async function eitaaSend(env, settings, chatId, text, imageUrl) {
     const res = await fetch(base + '/sendFile', { method: 'POST', body: form });
     const data = await res.json().catch(() => null);
     if (!data || data.ok !== true) {
-      throw new HttpError(502, 'ارسال عکس به ایتا ناموفق بود: ' + JSON.stringify(data || {}));
+      throw new HttpError(502, 'ارسال عکس به ایتا ناموفق بود: ' + eitaaFailMessage(data));
     }
     return data;
   }
@@ -383,9 +383,22 @@ async function eitaaSend(env, settings, chatId, text, imageUrl) {
   });
   const data = await res.json().catch(() => null);
   if (!data || data.ok !== true) {
-    throw new HttpError(502, 'ارسال پیام به ایتا ناموفق بود: ' + JSON.stringify(data || {}));
+    throw new HttpError(502, eitaaFailMessage(data));
   }
   return data;
+}
+
+/* پیام خطای خوانا بر اساس پاسخ ایتایار؛ 401 یعنی توکن نامعتبر است */
+function eitaaFailMessage(data) {
+  const code = data && data.error_code;
+  const desc = String((data && (data.description || data.error)) || '');
+  if (code === 401 || /unauthorized/i.test(desc)) {
+    return 'توکن ایتایار نامعتبر است (خطای 401). توکن باید «API Token» از سایت eitaayar.ir باشد؛ آن را بدون فاصلهٔ اضافه در متغیر EITAA_BOT_TOKEN ورکر بگذار و اگر در تنظیمات پنل توکن ذخیره شده، خالی‌اش کن.';
+  }
+  if (/chat not found/i.test(desc)) {
+    return 'ایتا این شناسه را پیدا نکرد (chat not found). شناسهٔ کانال/گروه را با فرمت درست (@نام کانال یا شناسهٔ عددی گروه) در تنظیمات ذخیره کن.';
+  }
+  return 'ارسال پیام به ایتا ناموفق بود: ' + JSON.stringify(data || {});
 }
 
 function adText(a) {
@@ -588,7 +601,7 @@ async function route(request, env, ctx) {
         if (target === 'getMe') {
           const res = await fetch(base + '/getMe');
           const data = await res.json().catch(() => null);
-          return json({ ok: !!(data && data.ok === true), data });
+          return json({ ok: !!(data && data.ok === true), tokenSource: settings.eitaaToken ? 'settings' : 'env', data });
         }
         /* شناسهٔ مقصد بر اساس دکمهٔ آزمایش انتخاب می‌شود */
         let chatId = '';

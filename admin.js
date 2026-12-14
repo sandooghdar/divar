@@ -393,6 +393,9 @@ $('#testSend').addEventListener('click',async()=>{
 /* استخراج دلیل ناموفق بودن از پاسخ خام ایتایار */
 function failReason(r){
   const d=r&&r.data;
+  const code=d&&d.error_code,desc=String((d&&(d.description||d.error))||'');
+  if(code===401||/unauthorized/i.test(desc))return 'توکن ایتایار نامعتبر است (401). توکن باید «API Token» از eitaayar.ir باشد؛ آن را در متغیر EITAA_BOT_TOKEN ورکر بگذار و کش مرورگر را پاک کن.';
+  if(/chat not found/i.test(desc))return 'ایتا این شناسه را پیدا نکرد (chat not found)؛ فرمت شناسهٔ کانال/گروه را در تنظیمات چک کن.';
   if(d&&d.description)return d.description+(d.error_code?' ('+d.error_code+')':'');
   if(d)return 'پاسخ ایتا: '+JSON.stringify(d).slice(0,120);
   return 'پاسخی از سرور ایتا نرسید';
