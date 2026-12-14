@@ -6,5 +6,13 @@ compatibility_date = "2026-12-13"
 [vars]
 ALLOWED_ORIGINS = "https://sandooghdar.github.io,https://metabolicbit-jpg.github.io"
 
-# بایندهای KV و D1 توسط worker/provision.sh پیش از دیپلوی به این فایل اضافه می‌شوند
-# (بخش «# --- divar bindings ---»).
+# بایندهای KV و D1 بدون شناسه اعلام شده‌اند؛ Wrangler از نسخه‌های جدید خودش
+# در زمان deploy آن‌ها را به‌طور خودکار می‌سازد (اگر نباشند) و متصل می‌کند.
+# نیازی به ساخت دستی در داشبورد نیست.
+
+[[kv_namespaces]]
+binding = "KV"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "divar-db"
