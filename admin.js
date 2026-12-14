@@ -53,7 +53,7 @@ function toast(msg){
   toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2800);
 }
 
-/* ---------- password ---------- */
+/* ---------- password --------- */
 const DEFAULT_PASS='divar1405';
 async function sha(s){
   const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
