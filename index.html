@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1319">
+<meta name="theme-color" content="#f6f4ee">
 <meta name="description" content="دیوار شهر — تجربه‌ای ساده، سریع و زیبا برای خرید و فروش محلی">
 <title>دیوار شهر | آگهی‌های شهر</title>
 <link rel="stylesheet" href="styles.css">
@@ -21,7 +21,7 @@
 <symbol id="i-car" viewBox="0 0 24 24"><path d="M3.5 15.5v-2.7c0-.6.2-1.2.5-1.7l2-2.8A2.5 2.5 0 0 1 8.2 7h7.6a2.5 2.5 0 0 1 2.2 1.3l2 2.8c.3.5.5 1.1.5 1.7v2.7"/><path d="M3.5 15.5h17"/><circle cx="7.5" cy="16" r="1.9"/><circle cx="16.5" cy="16" r="1.9"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7.2L20 11"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></symbol>
 <symbol id="i-device" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></symbol>
-<symbol id="i-store" viewBox="0 0 24 24"><path d="M5 10V5.5h14V10"/><path d="M4 10c0 1.3 1 2.3 2.3 2.3S8.6 11.3 8.6 10c0 1.3 1 2.3 2.3 2.3s2.3-1 2.3-2.3c0 1.3 1 2.3 2.3 2.3s2.3-1 2.3-2.3c0 1.3 1 2.3 2.2 2.3S20 11.3 20 10"/><path d="M5.5 12.6V19h13v-6.4"/><path d="M9.5 19v-4.2h5V19"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M5 10V5.5h14V10"/><path d="M4 10c0 1.3 1 2.3 2.3 2.3S8.6 11.3 8.6 10c0 1.3 1 2.3 2.3 2.3s2.3-1 2.3-2.3c0 1.3 1 2.3 2.3 2.3s2.3-1 2.3-2.3c0 1.3 1 2.3 2.3 2.3s2.3-1 2.2 2.3S20 11.3 20 10"/><path d="M5.5 12.6V19h13v-6.4"/><path d="M9.5 19v-4.2h5V19"/></symbol>
 <symbol id="i-brief" viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="12.5" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3.5 12.5h17"/></symbol>
 <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 8l8-4.2L20 8l-8 4.2L4 8z"/><path d="M4 8v8l8 4.2 8-4.2V8"/><path d="M12 12.2v8"/></symbol>
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></symbol>
@@ -34,6 +34,9 @@
 <symbol id="i-building" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 8.5h2M13 8.5h2M9 12h2M13 12h2M9 15.5h2M13 15.5h2"/></symbol>
 <symbol id="i-chr" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></symbol>
 <symbol id="i-chl" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5S4 15.5 4 9.8C4 7 6.2 5 8.7 5c1.5 0 2.6.8 3.3 1.9C12.7 5.8 13.8 5 15.3 5 17.8 5 20 7 20 9.8c0 5.7-8 10.7-8 10.7z"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.5-6.5-10.2A6.4 6.4 0 0 1 12 4.3a6.4 6.4 0 0 1 6.5 6.5C18.5 15.5 12 21 12 21z"/><circle cx="12" cy="10.7" r="2.3"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 2.8v5.4c0 4.6-3 8.1-7 9.8-4-1.7-7-5.2-7-9.8V5.8L12 3z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
 </defs></svg>
 
 <header><div class="hwrap">
@@ -41,25 +44,39 @@
     <div class="logo-mark"><svg class="icon"><use href="#i-building"/></svg></div>
     <div><b>دیوار شهر</b></div>
   </div>
+  <span class="hspace"></span>
   <button class="icon-btn" id="themeBtn" title="تغییر تم" aria-label="تغییر تم"><svg class="icon"><use href="#i-sun"/></svg></button>
   <button class="icon-btn" id="shareBtn" title="اشتراک‌گذاری سایت در ایتا" aria-label="اشتراک‌گذاری در ایتا"><svg class="icon"><use href="#i-send"/></svg></button>
   <button class="btn btn-primary" id="newBtn"><svg class="icon"><use href="#i-plus"/></svg>ثبت آگهی</button>
 </div></header>
 
 <main>
-  <div class="search-wrap">
-    <div class="search-box">
-      <svg class="icon"><use href="#i-search"/></svg>
-      <input id="q" type="search" placeholder="دنبال چی هستی؟ مثلاً: پراید، آپارتمان، آیفون…" autocomplete="off">
+
+  <!-- قهرمان -->
+  <section class="hero">
+    <div class="hero-eyebrow">• خرید و فروش، در نزدیکی تو</div>
+    <h1>چیزهای خوب،<br>نزدیک‌تر از همیشه.</h1>
+    <p class="hero-sub">آگهی‌های محلی‌ات را پیدا کن یا خودت چیزی را که دیگران دنبالش هستند بفروش.</p>
+    <div class="search-box hero-search">
+      <input id="q" type="search" placeholder="مثلاً: دوچرخه، مزرعه، آیفون…" autocomplete="off">
+      <button class="btn btn-primary" id="heroSearchBtn">جستجو</button>
     </div>
-  </div>
+    <div class="hero-cap">✦ آگهی‌های محلی، برای همسایه‌های واقعی همسایه هستند</div>
+  </section>
 
   <div class="notice" id="notice" hidden></div>
-  <div class="chips" id="chips"></div>
+
+  <!-- دسته‌بندی‌ها -->
+  <section class="sec">
+    <div class="sec-head"><h2>دسته‌بندی‌ها</h2><span>از کجا شروع کنی؟</span></div>
+    <div class="chips" id="chips"></div>
+  </section>
+
   <div class="stories" id="stories"></div>
 
+  <!-- پربازدیدها -->
   <section class="sec" id="featured" hidden>
-    <div class="sec-head"><h2>🔥 پربازدیدها</h2>
+    <div class="sec-head"><span class="sec-kicker">انتخاب‌های دیوار شهر</span><h2>آگهی‌های پر بازدید</h2>
       <span class="feat-nav">
         <button class="icon-btn" id="featPrev" aria-label="قبلی"><svg class="icon"><use href="#i-chr"/></svg></button>
         <button class="icon-btn" id="featNext" aria-label="بعدی"><svg class="icon"><use href="#i-chl"/></svg></button>
@@ -68,16 +85,39 @@
     <div class="feat-row" id="featRow"></div>
   </section>
 
-  <div class="sec-head"><h2>آگهی‌های جدید</h2><span id="count"></span></div>
-  <div class="grid" id="grid"></div>
+  <!-- آگهی‌ها -->
+  <section class="sec" id="listSec">
+    <div class="sec-head"><span class="sec-kicker">تازه‌های همجمعه</span><h2>شاید همین را می‌خواستی</h2><span id="count"></span></div>
+    <div class="grid" id="grid"></div>
+  </section>
 
-  <section class="sec" id="needsSec" hidden>
-    <div class="sec-head"><h2>🔎 نیازمندها</h2><span>چیزی دنبالش هستی؟ ثبت کن تا پیشنهاد بگیریم</span></div>
+  <!-- نیازهای محله -->
+  <section class="sec" id="needsSec">
+    <div class="sec-head"><span class="sec-kicker">همسایه‌ها دنبال چه هستند؟</span><h2>نیازهای محله</h2></div>
+    <div class="need-intro card">
+      <p>جمعی از اهل محله، آن چیزی را که دنبالش هستند اینجا می‌نویسند. اگر چیزی داری که می‌خواهی بفروشی یا امانت بدهی، همین‌جا مشوئد نشانده شود یا با اعلانات شخصی تماس بگیر.</p>
+    </div>
+    <form class="card need-form" id="needForm">
+      <label class="nf-label">چی لازم داری؟</label>
+      <input id="nTitle" placeholder="مثلاً: دوچرخهٔ شهری" autocomplete="off">
+      <label class="nf-label">دسته‌بندی</label>
+      <select id="nCat"></select>
+      <div class="nf-row">
+        <div class="nf-col"><label class="nf-label">حدود قیمت از (اختیاری)</label><input id="nMin" inputmode="numeric" placeholder="مثلاً ۲ میلیون"></div>
+        <div class="nf-col"><label class="nf-label">حداکثر بودجه (اختیاری)</label><input id="nMax" inputmode="numeric" placeholder="بدون محدودیت"></div>
+      </div>
+      <button class="btn btn-primary btn-block" id="nSave" type="submit">ثبت نیاز برای بررسی</button>
+      <p class="nf-hint">نیاز ثبت‌شده پس از تایید مدیر در همین بخش نمایش داده می‌شود.</p>
+    </form>
     <div class="grid needs-grid" id="needsList"></div>
   </section>
 
+  <!-- اعتماد -->
   <section class="sec card trust" id="trustSec" hidden>
-    <h2>🤝 معاملهٔ امن در دیوار شهر</h2>
+    <div class="trust-head">
+      <span class="sec-kicker">معامله و خیال راحت‌تر</span>
+      <h2>اول ببین، بعد تصمیم بگیر.</h2>
+    </div>
     <div class="trust-grid">
       <div><b>۱. ببین و بسنج</b><span>کالا را حضوری ببین و امتحان کن.</span></div>
       <div><b>۲. حضوری بپرداز</b><span>پول را فقط هنگام تحویل بده.</span></div>
@@ -88,7 +128,13 @@
 </main>
 
 <footer>
-  دیوار شهر · تجربه‌ای ساده و سریع برای خرید و فروش محلی<br>
+  <div class="fwrap">
+    <div class="fbrand"><b>دیوار شهر</b><span>یک راه ساده برای آگهی‌های محلی</span></div>
+    <div class="flinks">
+      <a href="#" id="footEitaa">کانال ایتا</a>
+      <a href="admin.html">مدیریت</a>
+    </div>
+  </div>
   <small>آگهی‌های دارای نشان «نمونه» فقط برای نمایش ساختار سایت هستند</small>
 </footer>
 
@@ -150,8 +196,8 @@
   <button class="bn-item active" id="bnHome"><svg class="icon"><use href="#i-home"/></svg>خانه</button>
   <button class="bn-item" id="bnSearch"><svg class="icon"><use href="#i-search"/></svg>جست‌وجو</button>
   <button class="bn-fab" id="bnNew" aria-label="ثبت آگهی"><svg class="icon"><use href="#i-plus"/></svg></button>
+  <button class="bn-item" id="bnFav"><svg class="icon"><use href="#i-heart"/></svg>علاقه‌مندی</button>
   <button class="bn-item" id="bnEitaa"><svg class="icon"><use href="#i-send"/></svg>ایتا</button>
-  <button class="bn-item" id="bnTheme"><svg class="icon"><use id="bnThemeUse" href="#i-sun"/></svg>تم</button>
 </nav>
 
 <div class="toast" id="toast"><svg class="icon"><use href="#i-check"/></svg><span id="toastMsg"></span></div>

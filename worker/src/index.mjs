@@ -7,7 +7,7 @@ const EITAA_API = 'https://eitaayar.ir/api';
 const MAX_BODY_BYTES = 700_000;          // سقف بدنهٔ JSON (بایت)
 const MAX_IMAGE_BYTES = 450_000;         // سقف عکس پس از فشرده‌سازی سمت کاربر
 const SESSION_TTL = 60 * 60 * 12;        // ۱۲ ساعت
-const LISTING_TYPES = new Set(['sale', 'give', 'loan', 'exchange']);
+const LISTING_TYPES = new Set(['sale', 'give', 'loan', 'exchange', 'need']);
 const STATUSES = new Set(['pending', 'approved', 'rejected']);
 const CATEGORIES = new Set(['vehicles', 'estate', 'digital', 'business', 'jobs', 'needs', 'barter', 'other']);
 
@@ -389,7 +389,7 @@ async function eitaaSend(env, settings, chatId, text, imageUrl) {
 }
 
 function adText(a) {
-  const typeLabel = { sale: 'فروش', give: 'رایگان', loan: 'امانت', exchange: 'معاوضه' }[a.type] || '';
+  const typeLabel = { sale: 'فروش', give: 'رایگان', loan: 'امانت', exchange: 'معاوضه', need: 'نیاز' }[a.type] || '';
   const lines = [
     '📢 ' + a.title,
     '🗂 ' + a.cat,

@@ -25,6 +25,9 @@ const CATS=[
   {id:'other',label:'متفرقه',icon:'i-box'},
 ];
 const catOf=id=>CATS.find(c=>c.id===id)||CATS[CATS.length-1];
+/* ایموجی پیش‌فرض هر دسته برای آگهی‌های بدون عکس */
+const CAT_EMOJI={vehicles:'🚗',estate:'🏡',digital:'📱',business:'🏪',jobs:'💼',needs:'🔎',barter:'🔄',other:'📦'};
+const emojiOf=a=>CAT_EMOJI[a.cat]||'📦';
 
 const DAY=864e5, now=Date.now();
 const SAMPLE=[
@@ -44,7 +47,8 @@ function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let userAds=load('ds_ads',[]);
 let extraViews=load('ds_views',{});
 let seenAds=load('ds_seen',[]); /* بازدید یکتا: هر مرورگر برای هر آگهی فقط یک بار شمرده می‌شود */
-const state={cat:'all',q:'',list:[],idx:0,timer:null,counted:false};
+let favs=load('ds_favs',[]);   /* علاقه‌مندی‌های همین مرورگر */
+const state={cat:'all',q:'',list:[],idx:0,timer:null,counted:false,fav:false};
 
 let remoteAds=null;   // آگهی‌های دریافتی از JSONBin
 let remoteSettings={}; // تنظیمات سایت از JSONBin
@@ -63,6 +67,12 @@ const allAds=()=>{
 };
 const visibleAds=()=>[...allAds(),...myPending].sort((a,b)=>b.created-a.created);
 const viewsOf=a=>(a.views||0)+(extraViews[a.id]||0);
+const isFav=id=>favs.includes(id);
+function toggleFav(id){
+  if(favs.includes(id))favs=favs.filter(x=>x!==id);
+  else favs.push(id);
+  save('ds_favs',favs);
+}
 
 function timeAgo(t){
   const d=Math.floor((Date.now()-t)/DAY);
@@ -81,6 +91,7 @@ function badgeHtml(a){
   if(a.type==='give')h+='<span class="badge teal">رایگان</span>';
   if(a.type==='loan')h+='<span class="badge soft">امانت</span>';
   if(a.type==='exchange')h+='<span class="badge gold">معاوضه</span>';
+  if(a.type==='need')h+='<span class="badge soft">نیاز</span>';
   if(activeSeller(a))h+='<span class="badge teal"><svg class="icon"><use href="#i-check"/></svg>فروشندهٔ فعال</span>';
   if(a.sample)h+='<span class="badge soft">نمونه</span>';
   return h;
@@ -104,20 +115,29 @@ function renderStories(){
     `<button class="story" data-id="${a.id}"><div class="story-ring"><div class="story-inner"><svg class="icon"><use href="#${catOf(a.cat).icon}"/></svg></div></div><b>${esc(a.title)}</b></button>`
   ).join('');
 }
+function thumbHtml(a,cls){
+  const src=resolveImg(a);
+  return `<div class="thumb ${cls||''}">${src
+    ?`<img src="${esc(src)}" alt="" loading="lazy">`
+    :`<span class="emoji">${emojiOf(a)}</span>`}
+    <button class="fav-btn${isFav(a.id)?' on':''}" data-fav="${a.id}" aria-label="افزودن به علاقه‌مندی‌ها"><svg class="icon"><use href="#i-heart"/></svg></button>
+  </div>`;
+}
 function renderGrid(){
   const q=state.q.trim();
-  const list=visibleAds().filter(a=>
+  let list=visibleAds().filter(a=>
     (state.cat==='all'||a.cat===state.cat)&&
     (!q||(a.title+' '+a.desc+' '+catOf(a.cat).label).includes(q))
   );
+  if(state.fav)list=list.filter(a=>isFav(a.id));
   $('#count').textContent=faNum(list.length)+' آگهی';
   $('#grid').innerHTML=list.length?list.map(a=>`
     <article class="card" data-id="${a.id}">
-      <div class="thumb">${(()=>{const src=resolveImg(a);return src?`<img src="${esc(src)}" alt="" loading="lazy">`:''})()}</div>
+      ${thumbHtml(a)}
       <div class="cbody">
         <div class="badges">${badgeHtml(a)}</div>
         <h3>${esc(a.title)}</h3>
-        <div class="cmeta">${a.location?`<span class="loc">📍 ${esc(a.location)}</span> `:''}${esc(a.desc)}</div>
+        <div class="cmeta">${a.location?`<span class="loc"><svg class="icon"><use href="#i-pin"/></svg>${esc(a.location)}</span> `:''}${esc(a.desc)}</div>
         <div class="cprice">${esc(a.price)}</div>
         <div class="cfoot">
           <span class="stat"><svg class="icon"><use href="#i-eye"/></svg>${faNum(viewsOf(a))}</span>
@@ -125,7 +145,13 @@ function renderGrid(){
         </div>
       </div>
     </article>`).join(''):
-    `<div class="empty"><svg class="icon"><use href="#i-search"/></svg><div>${STORAGE_OK&&remoteAds&&!remoteAds.length?'هنوز آگهی‌ای ثبت نشده؛ اولین نفر باش!':'آگهی‌ای با این مشخصات پیدا نشد.'}</div></div>`;
+    `<div class="empty"><svg class="icon"><use href="#i-search"/></svg><div>${state.fav?'هنوز چیزی به علاقه‌مندی‌ها اضافه نکرده‌ای.':'آگهی‌ای با این مشخصات پیدا نشد.'}</div></div>`;
+  $('#grid').querySelectorAll('.fav-btn').forEach(b=>b.addEventListener('click',e=>{
+    e.stopPropagation();
+    toggleFav(b.dataset.fav);
+    b.classList.toggle('on',isFav(b.dataset.fav));
+    if(state.fav)renderGrid();
+  }));
 }
 
 
@@ -135,18 +161,25 @@ function renderFeatured(){
   const ads=visibleAds().slice().sort((x,y)=>viewsOf(y)-viewsOf(x)).slice(0,8);
   if(!ads.length){wrap.hidden=true;return}
   wrap.hidden=false;
-  $('#featRow').innerHTML=ads.map(a=>{
-    const src=resolveImg(a);
-    return `<article class="card feat-card" data-id="${a.id}">
-      <div class="thumb fthumb">${src?`<img src="${esc(src)}" alt="" loading="lazy">`:''}</div>
+  $('#featRow').innerHTML=ads.map(a=>`
+    <article class="card feat-card" data-id="${a.id}">
+      ${thumbHtml(a,'fthumb')}
       <div class="cbody">
+        <div class="badges">${badgeHtml(a)}</div>
         <h3>${esc(a.title)}</h3>
         <div class="cprice">${esc(a.price)}</div>
         <div class="cfoot"><span class="stat"><svg class="icon"><use href="#i-eye"/></svg>${faNum(viewsOf(a))}</span></div>
       </div>
-    </article>`;
-  }).join('');
-  $('#featRow').querySelectorAll('.feat-card').forEach(el=>el.addEventListener('click',()=>openStory(el.dataset.id)));
+    </article>`).join('');
+  $('#featRow').querySelectorAll('.feat-card').forEach(el=>el.addEventListener('click',e=>{
+    if(e.target.closest('.fav-btn'))return;
+    openStory(el.dataset.id);
+  }));
+  $('#featRow').querySelectorAll('.fav-btn').forEach(b=>b.addEventListener('click',e=>{
+    e.stopPropagation();
+    toggleFav(b.dataset.fav);
+    b.classList.toggle('on',isFav(b.dataset.fav));
+  }));
 }
 function featScroll(dir){
   const row=$('#featRow');if(!row)return;
@@ -166,11 +199,11 @@ function matchesFor(need,ads){
 }
 function renderNeeds(){
   const wrap=$('#needsSec');if(!wrap)return;
+  /* فرم نیاز همیشه دیده می‌شود؛ لیست نیازها زیر آن */
+  wrap.hidden=false;
   const all=visibleAds();
   const needs=all.filter(a=>a.cat==='needs');
-  if(!needs.length){wrap.hidden=true;return}
-  wrap.hidden=false;
-  $('#needsList').innerHTML=needs.map(n=>{
+  $('#needsList').innerHTML=needs.length?needs.map(n=>{
     const m=matchesFor(n,all);
     return `<article class="card need-card" data-id="${n.id}">
       <div class="cbody">
@@ -180,7 +213,7 @@ function renderNeeds(){
         ${m.length?`<div class="need-matches"><b>پیشنهاد برای این نیاز:</b>${m.map(x=>`<button class="chip mini match-chip" data-id="${x.id}">${esc(x.title)}</button>`).join('')}</div>`:''}
       </div>
     </article>`;
-  }).join('');
+  }).join(''):`<div class="empty small">هنوز نیازی ثبت نشده؛ اولین نفر باش!</div>`;
   $('#needsList').querySelectorAll('.need-card').forEach(el=>el.addEventListener('click',e=>{
     if(e.target.closest('.match-chip'))return;
     openStory(el.dataset.id);
@@ -193,7 +226,7 @@ function renderNeeds(){
 /* ---------- راهنمای اعتماد ---------- */
 function renderTrust(){
   const t=$('#trustSec');if(!t)return;
-  t.hidden=!visibleAds().length;
+  t.hidden=false;
 }
 
 /* ---------- story ---------- */
@@ -278,6 +311,49 @@ function openModal(){
   setTimeout(()=>$('#fTitle').focus(),50);
 }
 function closeModal(){$('#modalOv').classList.remove('show');setPhoto(null)}
+/* ساخت آگهی از فرم (ثبت آگهی یا ثبت نیاز) و ارسال به سرور با پشتیبان آفلاین */
+async function sendAd(ad,photo){
+  if(window.DivarApi&&DivarApi.isConfigured()){
+    myPending.unshift(ad);
+    renderAll();
+    toast('در حال ذخیره…');
+    (async()=>{
+      try{
+        if(photo){
+          const up=await DivarApi.uploadImage(photo);
+          ad.imageId=up.id;
+        }
+        await DivarApi.submitAd({title:ad.title,cat:ad.cat,price:ad.price,phone:ad.phone,desc:ad.desc,type:ad.type,location:ad.location,imageId:ad.imageId||'',image:''});
+        toast('ثبت شد و پس از تایید مدیر نمایش داده می‌شود');
+      }catch(e){
+        outbox.push(ad);save('ds_outbox',outbox);
+        toast('اینترنت قطع بود؛ در صف ارسال قرار گرفت و خودکار فرستاده می‌شود');
+      }
+    })();
+    return;
+  }
+  if(STORAGE_OK){
+    (remoteAds=remoteAds||[]).unshift(ad);
+    myPending.unshift(ad);
+    renderAll();
+    toast('در حال ذخیره…');
+    saveAds().then(ok=>{
+      if(ok){
+        toast('ثبت شد و پس از تایید مدیر نمایش داده می‌شود');
+        flushOutbox();
+      }else{
+        /* اینترنت قطع بود: آگهی در صف می‌ماند و با اولین اتصال خودکار ارسال می‌شود */
+        outbox.push(ad);save('ds_outbox',outbox);
+        toast('اینترنت قطع بود؛ در صف ارسال قرار گرفت و خودکار فرستاده می‌شود');
+      }
+    });
+  }else{
+    userAds.unshift(ad);
+    save('ds_ads',userAds);
+    renderAll();
+    toast('آگهی ذخیره شد (حالت محلی)');
+  }
+}
 async function submitAd(){
   const title=$('#fTitle').value.trim();
   const cat=$('#fCat').value;
@@ -289,67 +365,45 @@ async function submitAd(){
   if(!title||!phone){toast('عنوان و شماره تماس الزامی است');return}
   const ad={id:'u'+Date.now(),cat,title,price,phone,desc,type,location,views:0,created:Date.now(),badge:'new'};
   if(STORAGE_OK)ad.status='pending';   // در حالت ابری، آگهی پس از تایید مدیر نمایش داده می‌شود
-  if(photoData){
+  const photo=photoData;
+  if(photo){
     const key=(remoteSettings||{}).imgbbKey;
     if(key){
       toast('در حال آپلود عکس…');
       try{
         const fd=new FormData();
-        fd.append('image',photoData.split(',')[1]);
+        fd.append('image',photo.split(',')[1]);
         const r=await fetch('https://api.imgbb.com/1/upload?key='+encodeURIComponent(key),{method:'POST',body:fd});
         const d=await r.json();
         if(d&&d.data&&d.data.url)ad.image=d.data.url;
         else throw new Error('upload');
-      }catch(e){ad.image=photoData}   // آپلود ناموفق: عکس فشرده داخل خود آگهی ذخیره می‌شود
+      }catch(e){ad.image=photo}   // آپلود ناموفق: عکس فشرده داخل خود آگهی ذخیره می‌شود
     }else{
-      ad.image=photoData;             // بدون کلید imgbb: عکس فشرده داخل رکورد آگهی
+      ad.image=photo;             // بدون کلید imgbb: عکس فشرده داخل رکورد آگهی
     }
   }
   closeModal();
   setPhoto(null);
   ['fTitle','fPrice','fPhone','fDesc','fLoc'].forEach(i=>$('#'+i).value='');
   $('#fType').value='sale';
-  /* حالت Worker: عکس در D1 آپلود و آگهی به Worker ثبت می‌شود */
-  if(window.DivarApi&&DivarApi.isConfigured()){
-    myPending.unshift(ad);
-    renderGrid();renderStories();
-    toast('در حال ذخیره…');
-    (async()=>{
-      try{
-        if(photoData){
-          const up=await DivarApi.uploadImage(photoData);
-          ad.imageId=up.id;
-        }
-        await DivarApi.submitAd({title:ad.title,cat:ad.cat,price:ad.price,phone:ad.phone,desc:ad.desc,type:ad.type,location:ad.location,imageId:ad.imageId||'',image:''});
-        toast('آگهی ثبت شد و پس از تایید مدیر نمایش داده می‌شود');
-      }catch(e){
-        outbox.push(ad);save('ds_outbox',outbox);
-        toast('اینترنت قطع بود؛ آگهی در صف ارسال قرار گرفت و خودکار فرستاده می‌شود');
-      }
-    })();
-    return;
-  }
-  if(STORAGE_OK){
-    (remoteAds=remoteAds||[]).unshift(ad);
-    myPending.unshift(ad);
-    renderGrid();renderStories();
-    toast('در حال ذخیره…');
-    saveAds().then(ok=>{
-      if(ok){
-        toast('آگهی ثبت شد و پس از تایید مدیر نمایش داده می‌شود');
-        flushOutbox();
-      }else{
-        /* اینترنت قطع بود: آگهی در صف می‌ماند و با اولین اتصال خودکار ارسال می‌شود */
-        outbox.push(ad);save('ds_outbox',outbox);
-        toast('اینترنت قطع بود؛ آگهی در صف ارسال قرار گرفت و خودکار فرستاده می‌شود');
-      }
-    });
-  }else{
-    userAds.unshift(ad);
-    save('ds_ads',userAds);
-    renderGrid();renderStories();
-    toast('آگهی ذخیره شد (حالت محلی)');
-  }
+  sendAd(ad,photo&&ad.image===photo?photo:(ad.imageId?null:photo));
+}
+/* فرم «چی لازم داری؟»: یک آگهی از دستهٔ نیازمندها ثبت می‌کند */
+async function submitNeed(e){
+  e.preventDefault();
+  const title=$('#nTitle').value.trim();
+  if(!title){toast('بنویس چه چیزی لازم داری');return}
+  const cat=$('#nCat').value||'needs';
+  const min=$('#nMin').value.trim(),max=$('#nMax').value.trim();
+  let price='توافقی';
+  if(min&&max)price='بودجه: '+min+' تا '+max;
+  else if(min)price='بودجه: از '+min;
+  else if(max)price='بودجه: تا '+max;
+  const ad={id:'n'+Date.now(),cat:'needs',title,price,phone:'',desc:min||max?('محدودهٔ قیمت دلخواه: '+[min,max].filter(Boolean).join(' تا ')):'یک نیاز محله‌ای',type:'need',location:'',views:0,created:Date.now(),badge:'new'};
+  if(STORAGE_OK)ad.status='pending';
+  $('#nTitle').value='';$('#nMin').value='';$('#nMax').value='';
+  toast('نیازت ثبت شد؛ پس از تایید مدیر نمایش داده می‌شود');
+  sendAd(ad,null);
 }
 async function saveAds(){
   try{
@@ -397,6 +451,9 @@ function applySettings(){
   if(n){
     if(s.notice){n.textContent=s.notice;n.hidden=false}
     else n.hidden=true;
+  }
+  if(s.eitaaUrl){
+    const f=$('#footEitaa');if(f)f.href=s.eitaaUrl;
   }
 }
 async function loadAds(){
@@ -558,10 +615,8 @@ function applyTheme(t){
   document.documentElement.dataset.theme=t;
   const ic=t==='light'?'#i-moon':'#i-sun';
   $('#themeBtn use').setAttribute('href',ic);
-  const bn=$('#bnThemeUse');
-  if(bn)bn.setAttribute('href',ic);
   const meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.content=t==='light'?'#f4f6f8':'#0f1319';
+  if(meta)meta.content=t==='light'?'#f6f4ee':'#10160f';
   try{localStorage.setItem('ds_theme',t)}catch(e){}
 }
 
@@ -574,10 +629,14 @@ $('#stories').addEventListener('click',e=>{
   const s=e.target.closest('.story');if(s)openStory(s.dataset.id);
 });
 $('#grid').addEventListener('click',e=>{
+  if(e.target.closest('.fav-btn'))return;
   const card=e.target.closest('.card');
   if(card)openStory(card.dataset.id);
 });
 $('#q').addEventListener('input',e=>{state.q=e.target.value;renderGrid()});
+$('#heroSearchBtn').addEventListener('click',()=>{
+  $('#listSec').scrollIntoView({behavior:'smooth',block:'start'});
+});
 $('#svClose').addEventListener('click',closeStory);
 $('#storyScrim').addEventListener('click',closeStory);
 $('#svShare').addEventListener('click',()=>{
@@ -593,6 +652,7 @@ $('#newBtn').addEventListener('click',openModal);
 $('#mCancel').addEventListener('click',closeModal);
 $('#mSave').addEventListener('click',submitAd);
 $('#modalOv').addEventListener('click',e=>{if(e.target.id==='modalOv')closeModal()});
+$('#needForm').addEventListener('submit',submitNeed);
 $('#themeBtn').addEventListener('click',()=>{
   applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
 });
@@ -602,7 +662,7 @@ function setBn(id){
   document.querySelectorAll('.bn-item').forEach(b=>b.classList.toggle('active',b.id===id));
 }
 $('#bnHome').addEventListener('click',()=>{
-  state.cat='all';state.q='';$('#q').value='';
+  state.cat='all';state.q='';state.fav=false;$('#q').value='';
   renderChips();renderGrid();setBn('bnHome');
   window.scrollTo({top:0,behavior:'smooth'});
 });
@@ -612,9 +672,19 @@ $('#bnSearch').addEventListener('click',()=>{
   setTimeout(()=>$('#q').focus(),350);
 });
 $('#bnNew').addEventListener('click',openModal);
-$('#bnEitaa').addEventListener('click',()=>shareEitaa());
-$('#bnTheme').addEventListener('click',()=>{
-  applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
+$('#bnFav').addEventListener('click',()=>{
+  state.fav=!state.fav;
+  setBn(state.fav?'bnFav':'bnHome');
+  renderGrid();
+  if(state.fav)$('#listSec').scrollIntoView({behavior:'smooth',block:'start'});
+});
+$('#bnEitaa').addEventListener('click',()=>{
+  const u=(remoteSettings||{}).eitaaUrl;
+  if(u)window.open(u,'_blank');else shareEitaa();
+});
+$('#footEitaa').addEventListener('click',e=>{
+  const u=(remoteSettings||{}).eitaaUrl;
+  if(!u){e.preventDefault();shareEitaa()}
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){closeModal();closeStory()}
@@ -622,6 +692,7 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- init ---------- */
 $('#fCat').innerHTML=CATS.filter(c=>c.id!=='all').map(c=>`<option value="${c.id}">${c.label}</option>`).join('');
-applyTheme(load('ds_theme','dark'));
+$('#nCat').innerHTML='<option value="needs">نیازمندها (پیش‌فرض)</option>'+CATS.filter(c=>c.id!=='all'&&c.id!=='needs').map(c=>`<option value="${c.id}">${c.label}</option>`).join('');
+applyTheme(load('ds_theme','light'));
 renderAll();
 loadAds();
