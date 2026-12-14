@@ -339,18 +339,22 @@ async function sha256Hex(text) {
   return [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-/* رمز مدیریت: ابتدا ADMIN_PASSWORD محیط، سپس passHash ذخیره‌شده در تنظیمات (تغییر رمز از پنل) */
+/* رمز مدیریت: ابتدا ADMIN_PASSWORD محیط، سپس passHash ذخیره‌شده در تنظیمات
+   (تغییر رمز از پنل)، و اگر هیچ‌کدام نباشد رمز پیش‌فرض اولیه */
+const DEFAULT_ADMIN_PASSWORD = 'divar1405';
 async function checkPassword(supplied, env) {
   const expected = env.ADMIN_PASSWORD;
-  if (typeof expected === 'string' && expected.length >= 8 && constantTimeEqual(supplied, expected)) return true;
+  if (typeof expected === 'string' && expected.length >= 8) {
+    return constantTimeEqual(supplied, expected);
+  }
+  let hash = null;
   try {
-    const settings = await getSettings(env);
-    const hash = settings && settings.passHash;
-    if (typeof hash === 'string' && hash.length === 64) {
-      return constantTimeEqual(await sha256Hex(supplied), hash);
-    }
-  } catch (e) { /* KV در دسترس نیست؛ فقط رمز محیط */ }
-  return false;
+    hash = (await getSettings(env)).passHash;
+  } catch (e) { /* KV در دسترس نیست */ }
+  if (typeof hash === 'string' && hash.length === 64) {
+    return constantTimeEqual(await sha256Hex(supplied), hash);
+  }
+  return constantTimeEqual(supplied, DEFAULT_ADMIN_PASSWORD);
 }
 
 /* ---------- ایتا ---------- */

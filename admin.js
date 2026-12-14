@@ -140,6 +140,7 @@ function renderAds(){
   $('#adList').innerHTML=list.length?list.map(adRow).join(''):'<div class="empty">آگهی‌ای با این فیلتر پیدا نشد.</div>';
 }
 function renderSettings(){
+  try{$('#sApiBase').value=localStorage.getItem('ds_api_base')||''}catch(e){}
   $('#sTitle').value=rec.settings.siteTitle||'';
   $('#sEitaa').value=rec.settings.eitaaUrl||'';
   $('#sWelcome').value=rec.settings.welcome||'';
@@ -408,6 +409,10 @@ $('#diagWithAt').addEventListener('click',()=>{
 
 /* settings save */
 $('#saveSet').addEventListener('click',async()=>{
+  try{
+    const ab=$('#sApiBase').value.trim().replace(/\/+$/,'');
+    if(ab)localStorage.setItem('ds_api_base',ab);else localStorage.removeItem('ds_api_base');
+  }catch(e){}
   rec.settings.siteTitle=$('#sTitle').value.trim();
   rec.settings.eitaaUrl=$('#sEitaa').value.trim();
   rec.settings.welcome=$('#sWelcome').value.trim();

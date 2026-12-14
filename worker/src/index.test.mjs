@@ -331,3 +331,20 @@ test('تغییر رمز مدیریت از پنل و ورود با رمز جدی�
   }), env);
   assert.equal(withOld.status, 401);
 });
+
+test('ورود با رمز پیش‌فرض وقتی نه ADMIN_PASSWORD باشد نه passHash', async () => {
+  const env = ENV();
+  delete env.ADMIN_PASSWORD;
+  const res = await handleRequest(REQ('/api/admin/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'divar1405' })
+  }), env);
+  assert.equal(res.status, 200);
+  const wrong = await handleRequest(REQ('/api/admin/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'not-the-pass' })
+  }), env);
+  assert.equal(wrong.status, 401);
+});
