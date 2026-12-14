@@ -368,27 +368,65 @@ async function eitaaSend(text,photoUrl){
 }
 $('#testSend').addEventListener('click',async()=>{
   toast('در حال ارسال…');
+  /* حالت ورکر: ارسال آزمایشی سمت سرور انجام می‌شود (توکن در متغیر EITAA_BOT_TOKEN ورکر است) */
+  if(W()){
+    try{
+      const s=rec.settings||{};
+      const toC=s.eitaaToChannel!==undefined?!!s.eitaaToChannel:!!(s.eitaaChatId||'').trim();
+      const toG=s.eitaaToGroup!==undefined?!!s.eitaaToGroup:!!(s.eitaaGroupId||'').trim();
+      const targets=[];
+      if(toC&&(s.eitaaChatId||'').trim())targets.push('channel');
+      if(toG&&(s.eitaaGroupId||'').trim())targets.push('group');
+      if(!targets.length)targets.push('channel');
+      const parts=[];
+      for(const t of targets){
+        try{const r=await DivarApi.testEitaa(t);parts.push(t==='channel'?'کانال':'گروه'+': '+(r&&r.ok?'موفق ✅':'ناموفق — '+failReason(r)))}
+        catch(e){parts.push((t==='channel'?'کانال':'گروه')+': '+e.message)}
+      }
+      toast(parts.join(' | '));
+    }catch(e){toast('ارسال نشد: '+e.message)}
+    return;
+  }
   const r=await eitaaSend('پیام آزمایشی از پنل مدیریت دیوار شهر ✅');
   toast(r.ok?(r.unconfirmed?'ارسال شد (تأیید تحویل از سرور ممکن نیست)؛ کانال را ببینید':'ارسال شد؛ کانال را ببینید'):'ارسال نشد: '+r.reason);
 });
+/* استخراج دلیل ناموفق بودن از پاسخ خام ایتایار */
+function failReason(r){
+  const d=r&&r.data;
+  if(d&&d.description)return d.description+(d.error_code?' ('+d.error_code+')':'');
+  if(d)return 'پاسخ ایتا: '+JSON.stringify(d).slice(0,120);
+  return 'پاسخی از سرور ایتا نرسید';
+}
+/* آزمایش سمت ورکر: پاسخ خام ایتایار به‌صورت توست نمایش داده می‌شود */
+async function diagWorker(target,label){
+  toast('در حال آزمایش '+label+'…');
+  try{
+    const r=await DivarApi.testEitaa(target);
+    toast(r&&r.ok?label+' موفق ✅':label+' ناموفق — '+failReason(r));
+  }catch(e){toast(label+' — '+e.message)}
+}
 /* عیب‌یابی: باز کردن مستقیم API در تب جدید؛ پاسخ خام سرور دیده می‌شود */
 $('#diagToken').addEventListener('click',()=>{
+  if(W()){diagWorker('getMe','بررسی توکن');return}
   const t=(rec.settings.eitaaToken||'').trim();
   if(!t){toast('اول توکن را در تنظیمات ذخیره کن');return}
   window.open('https://eitaayar.ir/api/'+t+'/getMe','_blank');
 });
 $('#diagSend').addEventListener('click',()=>{
+  if(W()){diagWorker('channel','آزمایش کانال');return}
   const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaChatId||'').trim();
   if(!t||!c){toast('اول توکن و شناسهٔ کانال را ذخیره کن');return}
   window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش ارسال از دیوار شهر ✅'),'_blank');
 });
 $('#diagSendGroup').addEventListener('click',()=>{
+  if(W()){diagWorker('group','آزمایش گروه');return}
   const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaGroupId||'').trim();
   if(!t||!c){toast('اول توکن و شناسهٔ گروه را ذخیره کن');return}
   window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش ارسال به گروه از دیوار شهر ✅'),'_blank');
 });
 /* بعضی APIها گروه را با شناسهٔ منفی می‌شناسند؛ اگر ۵ خطای دسترسی داد، این را امتحان کن */
 $('#diagGroupNeg').addEventListener('click',()=>{
+  if(W()){diagWorker('groupNeg','آزمایش گروه با شناسهٔ منفی');return}
   const s=rec.settings,t=(s.eitaaToken||'').trim();let c=(s.eitaaGroupId||'').trim();
   if(!t||!c){toast('اول توکن و شناسهٔ گروه را ذخیره کن');return}
   if(!c.startsWith('-'))c='-'+c;
@@ -396,11 +434,13 @@ $('#diagGroupNeg').addEventListener('click',()=>{
 });
 /* مرحلهٔ ۳ و ۴: اگر «chat not found» گرفتی، فرمت شناسه را عوض کن؛ شایع‌ترین علت @ اضافه یا کم است */
 $('#diagNoAt').addEventListener('click',()=>{
+  if(W()){diagWorker('noAt','آزمایش شناسه بدون @');return}
   const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaChatId||'').trim().replace(/^@/,'');
   if(!t||!c){toast('اول توکن و شناسهٔ کانال را ذخیره کن');return}
   window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش بدون @ از دیوار شهر ✅'),'_blank');
 });
 $('#diagWithAt').addEventListener('click',()=>{
+  if(W()){diagWorker('withAt','آزمایش شناسه با @');return}
   const s=rec.settings,t=(s.eitaaToken||'').trim();let c=(s.eitaaChatId||'').trim();
   if(!t||!c){toast('اول توکن و شناسهٔ کانال را ذخیره کن');return}
   if(!c.startsWith('@'))c='@'+c;

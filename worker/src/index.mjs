@@ -571,15 +571,45 @@ async function route(request, env, ctx) {
         if ((targets === 'group' || targets === 'both') && toGroupOf(settings) && groupIdOf(settings)) {
           results.group = await eitaaSend(env, settings, groupIdOf(settings), text, imageUrl);
         }
+        if (!Object.keys(results).length) {
+          throw new HttpError(400, 'مقصدی برای انتشار تنظیم نشده است؛ شناسهٔ کانال/گروه را در تنظیمات ذخیره و تیک انتشار را بزن.');
+        }
         return json({ ok: true, results });
       }
 
       if (path === '/api/admin/test-eitaa' && method === 'POST') {
         const body = await readJson(request);
         const settings = await getSettings(env);
-        const chatId = String(body.chatId || settings.eitaaChat || '');
-        const data = await eitaaSend(env, settings, chatId, 'پیام آزمایشی دیوار شهر ✅');
-        return json({ ok: true, data });
+        const token = settings.eitaaToken || env.EITAA_BOT_TOKEN;
+        if (!token) throw new HttpError(400, 'توکن ایتایار تنظیم نشده است (متغیر EITAA_BOT_TOKEN ورکر).');
+        const target = String(body.target || 'channel');
+        const base = EITAA_API + '/' + token;
+        /* getMe: فقط اعتبارسنجی توکن؛ پاسخ خام سرور برگردانده می‌شود */
+        if (target === 'getMe') {
+          const res = await fetch(base + '/getMe');
+          const data = await res.json().catch(() => null);
+          return json({ ok: !!(data && data.ok === true), data });
+        }
+        /* شناسهٔ مقصد بر اساس دکمهٔ آزمایش انتخاب می‌شود */
+        let chatId = '';
+        if (target === 'channel') chatId = chatIdOf(settings);
+        else if (target === 'group') chatId = groupIdOf(settings);
+        else if (target === 'groupNeg') {
+          chatId = groupIdOf(settings);
+          if (chatId && !chatId.startsWith('-')) chatId = '-' + chatId;
+        } else if (target === 'noAt') chatId = chatIdOf(settings).replace(/^@/, '');
+        else if (target === 'withAt') {
+          chatId = chatIdOf(settings);
+          if (chatId && !chatId.startsWith('@')) chatId = '@' + chatId;
+        } else if (target === 'custom') chatId = String(body.chatId || '').trim();
+        if (!chatId) throw new HttpError(400, 'شناسهٔ مقصد (' + target + ') در تنظیمات ذخیره نشده است.');
+        const res = await fetch(base + '/sendMessage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chatId, text: 'آزمایش ارسال دیوار شهر ✅ (' + target + ')' })
+        });
+        const data = await res.json().catch(() => null);
+        return json({ ok: !!(data && data.ok === true), chatId, data });
       }
     }
 

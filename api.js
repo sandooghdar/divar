@@ -53,7 +53,7 @@ const DivarApi = (() => {
     adminSettings: () => request('/api/admin/settings'),
     saveSettings: (settings) => request('/api/admin/settings', { method: 'PUT', body: JSON.stringify(settings) }),
     publish: (id, target) => request('/api/admin/publish', { method: 'POST', body: JSON.stringify({ id, target }) }),
-    testEitaa: (chatId) => request('/api/admin/test-eitaa', { method: 'POST', body: JSON.stringify({ chatId }) })
+    testEitaa: (target, chatId) => request('/api/admin/test-eitaa', { method: 'POST', body: JSON.stringify({ target: target || 'channel', chatId: chatId || '' }) })
   };
 })();
 window.DivarApi = DivarApi;
