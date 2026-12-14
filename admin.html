@@ -193,7 +193,8 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
       </div>
       <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>رلهٔ ارسال (برای رفع محدودیت مرورگر)</h2>
       <div class="hint">مرورگرها به‌طور مستقیم به سرور ایتایار وصل نمی‌شوند؛ یک Worker رایگان در Cloudflare این مسیر را باز می‌کند و توکن را هم فقط داخل خودش نگه می‌دارد. کد آماده‌اش را تورا می‌دهد؛ بعد از راه‌اندازی، آدرس Worker را همین‌جا بگذار. اگر این فیلد پر باشد، ارسال از راه رله انجام می‌شود.</div>
-      <div class="frow"><label>آدرس رلهٔ ایتا (Worker)</label><input id="sRelay" dir="ltr" style="text-align:left" placeholder="https://divar-relay.xxx.workers.dev"></div>
+      <div class="frow"><label>آدرس رلهٔ ایتا (Worker)</label><input id="sRelay" dir="ltr" style="text-align:left" placeholder="https://divar.نام-حساب.workers.dev/send"></div>
+      <div class="hint">Worker «divar» در حساب کلودفلر تو ساخته شده و با هر تغییر در worker.js ریپو، اکشن گیت‌هاب آن را خودکار منتشر می‌کند. آدرسش را با /send در پایان اینجا بگذار (مثل https://divar.نام-حساب.workers.dev/send). توکن ایتایار و شناسهٔ کانال/گروه را در Secrets همین Worker در کلودفلر بگذار: EITAA_TOKEN و EITAA_CHAT_ID (و EITAA_GROUP_ID برای گروه).</div>
       <h2 style="margin-top:20px"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 3.5 3.5L16 13l4 4.5"/></svg>عکس آگهی‌ها</h2>
       <div class="hint">اگر کلید imgbb را وارد کنید، عکس‌ها در imgbb (میزبان رایگان تصویر) آپلود و فقط آدرسشان در فضای ذخیرهٔ آگهی‌ها ذخیره می‌شود؛ بهترین حالت است. بدون کلید، عکس فشرده داخل خود رکورد آگهی ذخیره می‌شود که جایش محدود است. کلید رایگان imgbb از api.imgbb.com گرفته می‌شود.</div>
       <div class="frow"><label>کلید API تصویر (imgbb)</label><input id="sImgbb" dir="ltr" style="text-align:left" placeholder="imgbb API key"></div>
@@ -544,7 +545,7 @@ async function eitaaSendOne(chatId,text,photoUrl){
   if(s.relayUrl){
     try{
       const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),7000);
-      const r=await fetch(s.relayUrl.replace(/\/+$/,'')+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chatId,text}),signal:ac.signal});
+      const r=await fetch(s.relayUrl.replace(/\/+$/,'').replace(/\/send$/,'')+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chatId,text}),signal:ac.signal});
       clearTimeout(tm);
       const d=await r.json().catch(()=>null);
       if(r.ok&&d&&d.ok===true)return{ok:true};
