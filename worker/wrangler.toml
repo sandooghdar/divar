@@ -1,0 +1,7 @@
+name = "divar"
+main = "src/index.mjs"
+account_id = "385bc73e85a73182017df68726439e1e"
+compatibility_date = "2026-12-13"
+
+[vars]
+ALLOWED_ORIGINS = "https://sandooghdar.github.io,https://metabolicbit-jpg.github.io"

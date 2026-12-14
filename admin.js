@@ -1,0 +1,464 @@
+'use strict';
+const $=s=>document.querySelector(s);
+const FA='۰۱۲۳۴۵۶۷۸۹';
+const faNum=n=>Number(n||0).toLocaleString('fa-IR');
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+/* ---------- JSONBin ---------- */
+const JSONBIN_KEY='$2a$10$hczkBlMuKNZWA7/Cz7kGe.pbNzs2dCC/.F5i.QYiDOE1MJe57jnJW';
+const JSONBIN_BIN='6b1bc1ee9ae09061bba726a4';
+const JSONBIN_URL='https://api.jsonbin.io/v3/b/'+JSONBIN_BIN;
+const CATS={vehicles:'خودرو',estate:'املاک',digital:'کالای دیجیتال',business:'کسب‌وکار',jobs:'استخدام',other:'متفرقه'};
+const catOf=c=>CATS[c]||'متفرقه';
+const DAY=864e5;
+function timeAgo(t){const d=Math.floor((Date.now()-t)/DAY);if(d<=0)return 'امروز';if(d===1)return 'دیروز';if(d<7)return faNum(d)+' روز پیش';if(d<30)return faNum(Math.round(d/7))+' هفته پیش';return faNum(Math.round(d/30))+' ماه پیش'}
+
+let rec={ads:[],settings:{}};
+async function fetchRec(){
+  const r=await fetch(JSONBIN_URL+'/latest',{headers:{'X-Master-Key':JSONBIN_KEY}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();
+  rec={
+    ads:Array.isArray(d.record&&d.record.ads)?d.record.ads:[],
+    settings:(d.record&&d.record.settings&&typeof d.record.settings==='object')?d.record.settings:{}
+  };
+}
+async function putRec(){
+  const r=await fetch(JSONBIN_URL,{
+    method:'PUT',
+    headers:{'Content-Type':'application/json','X-Master-Key':JSONBIN_KEY},
+    body:JSON.stringify({ads:rec.ads,settings:rec.settings})
+  });
+  if(!r.ok)throw new Error('HTTP '+r.status);
+}
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg){
+  $('#toast').textContent=msg;
+  $('#toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2800);
+}
+
+/* ---------- password ---------- */
+const DEFAULT_PASS='divar1405';
+async function sha(s){
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function tryLogin(p){
+  const h=await sha(p);
+  let target;
+  try{
+    await fetchRec();
+    target=rec.settings.passHash||await sha(DEFAULT_PASS);
+  }catch(e){
+    target=await sha(DEFAULT_PASS);   // بدون اتصال: فقط رمز پیش‌فرض
+  }
+  return h===target;
+}
+
+/* ---------- status helpers ---------- */
+const stOf=a=>a.status||'approved';
+const ST_LABEL={pending:'در انتظار تایید',approved:'تاییدشده',rejected:'ردشده'};
+const ST_CLASS={pending:'st-pending',approved:'st-approved',rejected:'st-rejected'};
+
+/* ---------- render ---------- */
+let filter='all';
+function adRow(a){
+  const st=stOf(a);
+  let acts='';
+  if(st!=='approved')acts+=`<button class="btn btn-primary btn-sm" data-act="approve" data-id="${a.id}">تایید</button>`;
+  if(st!=='rejected')acts+=`<button class="btn btn-ghost btn-sm" data-act="reject" data-id="${a.id}">رد</button>`;
+  if(st==='approved')acts+=`<button class="btn btn-ghost btn-sm" data-act="send" data-id="${a.id}">ارسال به ایتا</button>`;
+  acts+=`<button class="btn btn-ghost btn-sm" data-act="edit" data-id="${a.id}">ویرایش</button>`;
+  acts+=`<button class="btn btn-danger btn-sm" data-act="del" data-id="${a.id}">حذف</button>`;
+  return `<div class="adrow">
+    <div class="ad-main">
+      <div class="ad-title">${esc(a.title)}</div>
+      <div class="ad-meta">
+        <span>${esc(catOf(a.cat))}</span><span>${esc(a.price||'')}</span>
+        <span>${timeAgo(a.created)}</span>
+        <span class="status ${ST_CLASS[st]}">${ST_LABEL[st]}</span>
+      </div>
+      <div class="ad-desc">${esc(a.desc||'')}</div>
+      <div class="ad-meta"><span dir="ltr">${esc(a.phone||'')}</span></div>
+    </div>
+    <div class="ad-actions">${acts}</div>
+  </div>`;
+}
+function renderDash(){
+  const ads=rec.ads;
+  $('#kTotal').textContent=faNum(ads.length);
+  $('#kPend').textContent=faNum(ads.filter(a=>stOf(a)==='pending').length);
+  $('#kOk').textContent=faNum(ads.filter(a=>stOf(a)==='approved').length);
+  $('#kRej').textContent=faNum(ads.filter(a=>stOf(a)==='rejected').length);
+  const pend=ads.filter(a=>stOf(a)==='pending').sort((a,b)=>b.created-a.created).slice(0,5);
+  $('#dashPend').innerHTML=pend.length?pend.map(a=>`
+    <div class="adrow">
+      <div class="ad-main">
+        <div class="ad-title">${esc(a.title)}</div>
+        <div class="ad-meta"><span>${esc(catOf(a.cat))}</span><span>${timeAgo(a.created)}</span></div>
+      </div>
+      <div class="ad-actions">
+        <button class="btn btn-primary btn-sm" data-act="approve" data-id="${a.id}">تایید</button>
+        <button class="btn btn-danger btn-sm" data-act="del" data-id="${a.id}">حذف</button>
+      </div>
+    </div>`).join(''):'<div class="empty">آگهی در انتظار تاییدی نیست.</div>';
+}
+function renderAds(){
+  const q=($('#adq').value||'').trim();
+  let list=rec.ads.filter(a=>filter==='all'||stOf(a)===filter);
+  if(q)list=list.filter(a=>(a.title+' '+a.desc+' '+catOf(a.cat)).includes(q));
+  list.sort((a,b)=>b.created-a.created);
+  $('#adList').innerHTML=list.length?list.map(adRow).join(''):'<div class="empty">آگهی‌ای با این فیلتر پیدا نشد.</div>';
+}
+function renderSettings(){
+  $('#sTitle').value=rec.settings.siteTitle||'';
+  $('#sEitaa').value=rec.settings.eitaaUrl||'';
+  $('#sWelcome').value=rec.settings.welcome||'';
+  $('#sEitaaToken').value=rec.settings.eitaaToken||'';
+  $('#sEitaaChat').value=rec.settings.eitaaChatId||'';
+  $('#sEitaaGroup').value=rec.settings.eitaaGroupId||'';
+  $('#sToChannel').checked=rec.settings.eitaaToChannel!==undefined?!!rec.settings.eitaaToChannel:!!(rec.settings.eitaaChatId||'').trim();
+  $('#sToGroup').checked=!!rec.settings.eitaaToGroup;
+  $('#sRelay').value=rec.settings.relayUrl||'';
+  $('#sImgbb').value=rec.settings.imgbbKey||'';
+  $('#sAutoPost').checked=!!rec.settings.autoPost;
+}
+
+/* ---------- actions ---------- */
+const byId=id=>rec.ads.find(a=>a.id===id);
+async function mutate(fn,msg){
+  try{
+    fn();
+    await putRec();
+    toast(msg);
+    renderDash();renderAds();
+  }catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=byId(b.dataset.id);if(!a)return;
+  const act=b.dataset.act;
+  if(act==='send'){
+    try{
+      toast('در حال ارسال به ایتا…');
+      const r=await eitaaSend(adText(a),a.image);
+      toast(r.ok?(r.unconfirmed?'ارسال شد (تأیید تحویل از سرور ممکن نیست)؛ کانال را ببینید':'آگهی در ایتا منتشر شد'):'ارسال نشد: '+r.reason);
+    }catch(e){toast('ارسال نشد؛ اتصال را بررسی کن')}
+    return;
+  }
+  if(act==='approve'){
+    a.status='approved';
+    try{
+      await putRec();
+      toast('آگهی تایید شد');
+      renderDash();renderAds();
+      if(rec.settings.autoPost){
+        toast('در حال انتشار در ایتا…');
+        const r=await eitaaSend(adText(a),a.image);
+        toast(r.ok?'آگهی در ایتا منتشر شد':'انتشار در ایتا ناموفق: '+r.reason);
+      }
+    }catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
+  }
+  if(act==='reject')mutate(()=>{a.status='rejected'},'آگهی رد شد');
+  if(act==='del'){
+    if(confirm('این آگهی برای همیشه حذف شود؟'))mutate(()=>{rec.ads=rec.ads.filter(x=>x.id!==a.id)},'آگهی حذف شد');
+  }
+  if(act==='edit')openEdit(a);
+});
+
+/* edit modal */
+let editId=null;
+function openEdit(a){
+  editId=a.id;
+  $('#eTitle').value=a.title||'';$('#ePrice').value=a.price||'';
+  $('#ePhone').value=a.phone||'';$('#eDesc').value=a.desc||'';
+  $('#editOv').classList.add('show');
+}
+$('#eCancel').addEventListener('click',()=>$('#editOv').classList.remove('show'));
+$('#editOv').addEventListener('click',e=>{if(e.target.id==='editOv')$('#editOv').classList.remove('show')});
+$('#eSave').addEventListener('click',()=>{
+  const a=byId(editId);if(!a)return;
+  a.title=$('#eTitle').value.trim()||a.title;
+  a.price=$('#ePrice').value.trim();
+  a.phone=$('#ePhone').value.trim();
+  a.desc=$('#eDesc').value.trim();
+  $('#editOv').classList.remove('show');
+  mutate(()=>{},'آگهی ویرایش شد');
+});
+
+/* tabs */
+$('#tabs').addEventListener('click',e=>{
+  const t=e.target.closest('.tab');if(!t)return;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===t));
+  ['dash','ads','set','keys'].forEach(id=>$('#tab-'+id).hidden=id!==t.dataset.tab);
+  if(t.dataset.tab==='keys')renderVault();
+});
+$('#adq').addEventListener('input',renderAds);
+document.querySelectorAll('.fchip').forEach(c=>c.addEventListener('click',()=>{
+  filter=c.dataset.f;
+  document.querySelectorAll('.fchip').forEach(x=>x.classList.toggle('active',x===c));
+  renderAds();
+}));
+$('#reloadBtn').addEventListener('click',async()=>{
+  try{await fetchRec();renderDash();renderAds();toast('به‌روز شد')}catch(e){toast('اتصال برقرار نشد')}
+});
+
+/* ---------- eitaa ---------- */
+function adText(a){
+  const link=location.href.replace(/admin\.html.*$/,'');
+  return '📢 '+a.title+'\n💰 '+a.price+'\n\n'+a.desc+'\n\n🔗 مشاهده و تماس:\n'+link;
+}
+/* ارسال مستقیم به ایتایار بدون CORS:
+   eitaayar.ir سرور ایرانی است و درخواستِ ساده (بدون پیش‌درخواست) از اینترنت ایران رد می‌شود؛
+   مرورگر فقط پاسخ را نمی‌خواند. اگر fetch جواب داد، درخواست به سرور رسیده است. */
+function noCorsSend(token,chatId,text){
+  return new Promise(res=>{
+    try{
+      const t=setTimeout(()=>res(false),9000);
+      const done=v=>{clearTimeout(t);res(v)};
+      /* توکن همان‌طور که هست در مسیر می‌رود؛ کدگذاری کدون توکن (%) باعث خطای توکن در سرور می‌شد */
+      const base='https://eitaayar.ir/api/'+encodeURI(token)+'/sendMessage';
+      const b=new URLSearchParams({chat_id:chatId,text:String(text).slice(0,4000)});
+      fetch(base,{method:'POST',mode:'no-cors',body:b})
+        .then(()=>done(true))
+        .catch(()=>fetch(base+'?'+b.toString(),{method:'GET',mode:'no-cors'}).then(()=>done(true)).catch(()=>done(false)));
+    }catch(e){res(false)}
+  });
+}
+/* گرفتن عکس آگهی به‌صورت Blob برای پیوست؛ با مهلت ۷ ثانیه تا imgbb کند کل ارسال را نگه ندارد */
+async function fetchBlob(url){
+  try{
+    const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),7000);
+    const r=await fetch(url,{mode:'cors',signal:ac.signal});
+    clearTimeout(tm);
+    if(!r.ok)return null;
+    return await r.blob();
+  }catch(e){return null}
+}
+/* ارسال عکس با متد sendFile؛ multipart درخواستِ ساده است و پیش‌درخواست نمی‌خواهد */
+function noCorsSendFile(token,chatId,caption,blob){
+  return new Promise(res=>{
+    try{
+      const t=setTimeout(()=>res(false),12000);
+      const done=v=>{clearTimeout(t);res(v)};
+      const fd=new FormData();
+      fd.append('chat_id',chatId);
+      fd.append('caption',String(caption).slice(0,1000));
+      fd.append('file',blob,'ad.jpg');
+      fetch('https://eitaayar.ir/api/'+encodeURI(token)+'/sendFile',{method:'POST',mode:'no-cors',body:fd})
+        .then(()=>done(true)).catch(()=>done(false));
+    }catch(e){res(false)}
+  });
+}
+/* مقصدهای انتخاب‌شده: کانال و/یا گروه (سازگار با تنظیمات قدیمی که فقط کانال داشت) */
+function eitaaTargets(s){
+  const t=[];
+  const toC=s.eitaaToChannel!==undefined?!!s.eitaaToChannel:!!(s.eitaaChatId||'').trim();
+  const toG=s.eitaaToGroup!==undefined?!!s.eitaaToGroup:!!(s.eitaaGroupId||'').trim();
+  if(toC&&(s.eitaaChatId||'').trim())t.push((s.eitaaChatId||'').trim());
+  if(toG&&(s.eitaaGroupId||'').trim())t.push((s.eitaaGroupId||'').trim());
+  return t;
+}
+async function eitaaSendOne(chatId,text,photoUrl){
+  const s=rec.settings;
+  /* عکس: فقط با پیوست واقعی (multipart)؛ اگر عکس پیوست نشد، متن آگهی از راه معمول می‌رود.
+     عکسِ داخل خود آگهی (data:) به Blob تبدیل می‌شود؛ imgbb کند یا مسدود، ارسال را نگه نمی‌دارد. */
+  if(photoUrl&&s.eitaaToken){
+    let blob=null;
+    if(photoUrl.startsWith('data:')){
+      try{blob=await (await fetch(photoUrl)).blob()}catch(e){blob=null}
+    }else{
+      blob=await fetchBlob(photoUrl);
+    }
+    if(blob&&await noCorsSendFile(s.eitaaToken,chatId,text,blob))return{ok:true,unconfirmed:true};
+  }
+  /* ۱) رله (در صورت تعیین) با مهلت ۷ ثانیه */
+  if(s.relayUrl){
+    try{
+      const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),7000);
+      const r=await fetch(s.relayUrl.replace(/\/+$/,'').replace(/\/send$/,'')+'/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chatId,text}),signal:ac.signal});
+      clearTimeout(tm);
+      const d=await r.json().catch(()=>null);
+      if(r.ok&&d&&d.ok===true)return{ok:true};
+    }catch(e){/* رله پاسخ نداد؛ راه بعدی */}
+  }
+  /* ۲) مستقیم بدون CORS (سریع‌ترین راه در ایران) */
+  if(s.eitaaToken){
+    const sent=await noCorsSend(s.eitaaToken,chatId,text);
+    if(sent)return{ok:true,unconfirmed:true};
+  }
+  /* ۳) مستقیم با CORS (فقط وقتی مرورگر اجازهٔ خواندن پاسخ دهد) */
+  if(s.eitaaToken){
+    try{
+      const r=await fetch('https://eitaayar.ir/api/'+encodeURIComponent(s.eitaaToken)+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chatId,text})});
+      const d=await r.json().catch(()=>null);
+      if(r.ok&&d&&d.ok===true)return{ok:true};
+      return{ok:false,reason:d&&d.description?d.description:'پاسخ ناموفق (کد '+r.status+')'};
+    }catch(e){}
+  }
+  return{ok:false,reason:'اتصال به ایتایار از طریق مرورگر برقرار نشد؛ رله یا هاست ایرانی لازم است'};
+}
+async function eitaaSend(text,photoUrl){
+  const s=rec.settings;
+  const targets=eitaaTargets(s);
+  if(!targets.length)return{ok:false,reason:'مقصدی انتخاب نشده؛ شناسهٔ کانال یا گروه را ذخیره و تیک انتشار را بزن'};
+  let okAny=false,unconf=false;
+  for(const c of targets){
+    const r=await eitaaSendOne(c,text,photoUrl);
+    if(r.ok){okAny=true;if(r.unconfirmed)unconf=true}
+  }
+  return okAny?(unconf?{ok:true,unconfirmed:true}:{ok:true}):{ok:false,reason:'اتصال به ایتایار از طریق مرورگر برقرار نشد؛ رله یا هاست ایرانی لازم است'};
+}
+$('#testSend').addEventListener('click',async()=>{
+  toast('در حال ارسال…');
+  const r=await eitaaSend('پیام آزمایشی از پنل مدیریت دیوار شهر ✅');
+  toast(r.ok?(r.unconfirmed?'ارسال شد (تأیید تحویل از سرور ممکن نیست)؛ کانال را ببینید':'ارسال شد؛ کانال را ببینید'):'ارسال نشد: '+r.reason);
+});
+/* عیب‌یابی: باز کردن مستقیم API در تب جدید؛ پاسخ خام سرور دیده می‌شود */
+$('#diagToken').addEventListener('click',()=>{
+  const t=(rec.settings.eitaaToken||'').trim();
+  if(!t){toast('اول توکن را در تنظیمات ذخیره کن');return}
+  window.open('https://eitaayar.ir/api/'+t+'/getMe','_blank');
+});
+$('#diagSend').addEventListener('click',()=>{
+  const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaChatId||'').trim();
+  if(!t||!c){toast('اول توکن و شناسهٔ کانال را ذخیره کن');return}
+  window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش ارسال از دیوار شهر ✅'),'_blank');
+});
+$('#diagSendGroup').addEventListener('click',()=>{
+  const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaGroupId||'').trim();
+  if(!t||!c){toast('اول توکن و شناسهٔ گروه را ذخیره کن');return}
+  window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش ارسال به گروه از دیوار شهر ✅'),'_blank');
+});
+/* بعضی APIها گروه را با شناسهٔ منفی می‌شناسند؛ اگر ۵ خطای دسترسی داد، این را امتحان کن */
+$('#diagGroupNeg').addEventListener('click',()=>{
+  const s=rec.settings,t=(s.eitaaToken||'').trim();let c=(s.eitaaGroupId||'').trim();
+  if(!t||!c){toast('اول توکن و شناسهٔ گروه را ذخیره کن');return}
+  if(!c.startsWith('-'))c='-'+c;
+  window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش گروه با شناسهٔ منفی از دیوار شهر ✅'),'_blank');
+});
+/* مرحلهٔ ۳ و ۴: اگر «chat not found» گرفتی، فرمت شناسه را عوض کن؛ شایع‌ترین علت @ اضافه یا کم است */
+$('#diagNoAt').addEventListener('click',()=>{
+  const s=rec.settings,t=(s.eitaaToken||'').trim(),c=(s.eitaaChatId||'').trim().replace(/^@/,'');
+  if(!t||!c){toast('اول توکن و شناسهٔ کانال را ذخیره کن');return}
+  window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش بدون @ از دیوار شهر ✅'),'_blank');
+});
+$('#diagWithAt').addEventListener('click',()=>{
+  const s=rec.settings,t=(s.eitaaToken||'').trim();let c=(s.eitaaChatId||'').trim();
+  if(!t||!c){toast('اول توکن و شناسهٔ کانال را ذخیره کن');return}
+  if(!c.startsWith('@'))c='@'+c;
+  window.open('https://eitaayar.ir/api/'+t+'/sendMessage?chat_id='+encodeURIComponent(c)+'&text='+encodeURIComponent('آزمایش با @ از دیوار شهر ✅'),'_blank');
+});
+
+/* settings save */
+$('#saveSet').addEventListener('click',async()=>{
+  rec.settings.siteTitle=$('#sTitle').value.trim();
+  rec.settings.eitaaUrl=$('#sEitaa').value.trim();
+  rec.settings.welcome=$('#sWelcome').value.trim();
+  rec.settings.eitaaToken=$('#sEitaaToken').value.trim();
+  rec.settings.eitaaChatId=$('#sEitaaChat').value.trim();
+  rec.settings.eitaaGroupId=$('#sEitaaGroup').value.trim();
+  rec.settings.eitaaToChannel=$('#sToChannel').checked;
+  rec.settings.eitaaToGroup=$('#sToGroup').checked;
+  rec.settings.relayUrl=$('#sRelay').value.trim();
+  rec.settings.imgbbKey=$('#sImgbb').value.trim();
+  rec.settings.autoPost=$('#sAutoPost').checked;
+  try{await putRec();toast('تنظیمات ذخیره شد')}catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
+});
+
+/* password change */
+$('#savePass').addEventListener('click',async()=>{
+  const o=$('#pOld').value,n=$('#pNew').value,n2=$('#pNew2').value;
+  if(n.length<8){toast('رمز جدید حداقل ۸ کاراکتر باشد');return}
+  if(n!==n2){toast('تکرار رمز با رمز جدید یکسان نیست');return}
+  const ok=await tryLogin(o);
+  if(!ok){toast('رمز فعلی درست نیست');return}
+  rec.settings.passHash=await sha(n);
+  try{await putRec();toast('رمز تغییر کرد');['pOld','pNew','pNew2'].forEach(i=>$('#'+i).value='')}
+  catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
+});
+
+/* ---------- vault ---------- */
+function vault(){try{return JSON.parse(localStorage.getItem('ds_vault'))||[]}catch(e){return[]}}
+function vaultSave(v){try{localStorage.setItem('ds_vault',JSON.stringify(v))}catch(e){}}
+let reveal={};
+function renderVault(){
+  const v=vault();
+  $('#vaultList').innerHTML=v.length?v.map(x=>`
+    <div class="vrow">
+      <div class="vbody">
+        <div class="vname">${esc(x.name)}</div>
+        <div class="vval">${reveal[x.id]?esc(x.value):esc(x.value.slice(0,6))+'••••••••'}</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" data-v="reveal" data-id="${x.id}">${reveal[x.id]?'مخفی':'نمایش'}</button>
+      <button class="btn btn-ghost btn-sm" data-v="copy" data-id="${x.id}">کپی</button>
+      <button class="btn btn-danger btn-sm" data-v="del" data-id="${x.id}">حذف</button>
+    </div>`).join(''):'<div class="empty">هنوز کلیدی ذخیره نشده.</div>';
+}
+$('#vaultList').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-v]');if(!b)return;
+  const v=vault(),x=v.find(y=>y.id===b.dataset.id);if(!x)return;
+  const act=b.dataset.v;
+  if(act==='reveal'){reveal[x.id]=!reveal[x.id];renderVault()}
+  if(act==='copy'){try{await navigator.clipboard.writeText(x.value);toast('کپی شد')}catch(err){toast('کپی نشد')}}
+  if(act==='del'){vaultSave(v.filter(y=>y.id!==x.id));renderVault();toast('حذف شد')}
+});
+$('#vAdd').addEventListener('click',()=>{
+  const name=$('#vName').value.trim(),val=$('#vVal').value.trim();
+  if(!name||!val){toast('نام و مقدار را وارد کنید');return}
+  const v=vault();v.push({id:'k'+Date.now(),name,value:val});vaultSave(v);
+  $('#vName').value='';$('#vVal').value='';renderVault();toast('ذخیره شد');
+});
+/* بار اول: کلیدهای JSONBin را در گاوصندوق می‌گذارد */
+(function seedVault(){
+  if(!localStorage.getItem('ds_vault')){
+    vaultSave([
+      {id:'k1',name:'JSONBin Master Key',value:JSONBIN_KEY},
+      {id:'k2',name:'JSONBin Bin ID',value:JSONBIN_BIN},
+    ]);
+  }
+})();
+
+/* ---------- theme ---------- */
+function applyTheme(t){
+  document.documentElement.dataset.theme=t;
+  $('#themeIc').parentElement.innerHTML=t==='light'
+    ?'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
+    :'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4"/>';
+  try{localStorage.setItem('ds_admin_theme',t)}catch(e){}
+}
+$('#themeBtn').addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'));
+
+/* ---------- login / init ---------- */
+async function enter(){
+  try{
+    await fetchRec();
+  }catch(e){
+    toast('اتصال به فضای ذخیره برقرار نشد؛ داده‌ها آفلاین است');
+  }
+  $('#gate').style.display='none';
+  $('#app').hidden=false;
+  renderDash();renderAds();renderSettings();
+}
+$('#loginBtn').addEventListener('click',async()=>{
+  const p=$('#pass').value;
+  $('#gateErr').textContent='';
+  $('#loginBtn').textContent='در حال بررسی…';
+  const ok=await tryLogin(p);
+  $('#loginBtn').textContent='ورود';
+  if(ok){sessionStorage.setItem('ds_admin','1');enter()}
+  else $('#gateErr').textContent='رمز درست نیست';
+});
+$('#pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('#loginBtn').click()});
+$('#logoutBtn').addEventListener('click',()=>{
+  sessionStorage.removeItem('ds_admin');
+  location.reload();
+});
+
+applyTheme(localStorage.getItem('ds_admin_theme')||'dark');
+if(sessionStorage.getItem('ds_admin'))enter();
+

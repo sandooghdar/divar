@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>آگهی — دیوار شهر</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="listing-wrap">
+  <header class="l-head">
+    <a class="btn btn-ghost" href="index.html">🏠 دیوار شهر</a>
+    <span id="lCat" class="l-cat"></span>
+  </header>
+
+  <article class="card l-card" id="lCard" style="display:none">
+    <div class="thumb l-thumb"><img id="lImg" alt=""></div>
+    <div class="cbody">
+      <div class="badges" id="lBadges"></div>
+      <h3 id="lTitle"></h3>
+      <div class="cprice" id="lPrice"></div>
+      <div class="l-desc" id="lDesc"></div>
+      <div class="cfoot">
+        <span class="stat"><svg class="icon"><use href="#i-eye"/></svg><span id="lViews"></span></span>
+        <span class="stat"><svg class="icon"><use href="#i-clock"/></svg><span id="lTime"></span></span>
+      </div>
+      <a class="btn btn-primary l-call" id="lCall" href="#"><svg class="icon"><use href="#i-phone"/></svg>تماس با آگهی‌دهنده</a>
+      <button class="btn btn-ghost l-call" id="lShare"><svg class="icon"><use href="#i-send"/></svg>اشتراک در ایتا</button>
+    </div>
+  </article>
+
+  <section class="card l-card l-safe">
+    <h4>🤝 راهنمای معاملهٔ امن</h4>
+    <ul class="l-list">
+      <li>قبل از پرداخت، کالا را حضور ببینید.</li>
+      <li>پول را فقط هنگام تحویل، حضوری بدهید.</li>
+      <li>قرار را در جای شلوغ و عمومی بگذارید.</li>
+      <li>اگر فروشنده را نمی‌شناسید، از یک آشنا بخواهید همراهتان بیاید.</li>
+      <li>به درخواست کارت‌به‌کارت زودهنگام یا «پیش‌پرداخت» مشکوک باشید.</li>
+    </ul>
+  </section>
+
+  <p class="l-empty" id="lEmpty" style="display:none">این آگهی پیدا نشد؛ ممکن است حذف شده باشد.</p>
+</main>
+<script src="listing.js"></script>
+</body>
+</html>
