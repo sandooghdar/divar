@@ -38,6 +38,33 @@ jobs:
           mkdir -p dist
           cp index.html admin.html listing.html styles.css admin.css api.js app.js listing.js api-config.js dist/
 
+      - name: Ensure Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "385bc73e85a73182017df68726439e1e"
+        run: |
+          projects=$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects")
+          if ! jq -e '.success == true' <<<"$projects" >/dev/null; then
+            jq -r '.errors // "Unexpected Cloudflare API response"' <<<"$projects" >&2
+            exit 1
+          fi
+
+          if jq -e '.result | any(.name == "divar-shahr")' <<<"$projects" >/dev/null; then
+            echo "Pages project divar-shahr already exists."
+          else
+            created=$(curl --fail-with-body --silent --show-error \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data '{"name":"divar-shahr","production_branch":"main"}' \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects")
+            if ! jq -e '.success == true' <<<"$created" >/dev/null; then
+              jq -r '.errors // "Unexpected Cloudflare API response"' <<<"$created" >&2
+              exit 1
+            fi
+          fi
+
       - name: Deploy Pages with Wrangler
         uses: cloudflare/wrangler-action@v3
         with:
