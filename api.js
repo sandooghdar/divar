@@ -32,8 +32,13 @@ const DivarApi = (() => {
       res = await fetch(base() + path, { ...options, headers, signal: ac.signal });
     } catch (e) {
       clearTimeout(tm);
-      const err = new Error('مهلت اتصال به سرور تمام شد یا شبکه در دسترس نیست');
+      const reason = String((e && e.message) || e || 'خطای نامشخص');
+      const message = e && e.name === 'AbortError'
+        ? 'مهلت اتصال به سرور تمام شد'
+        : 'خطای شبکه یا مرورگر: ' + reason;
+      const err = new Error(message);
       err.status = 0;
+      err.cause = e;
       throw err;
     }
     clearTimeout(tm);

@@ -17,6 +17,12 @@ let rec={ads:[],settings:{}};
 /* حالت Worker: وقتی آدرس Worker تنظیم شده باشد، همه‌چیز (آگهی‌ها، تنظیمات، عکس‌ها)
    در D1 و KV کلودفلر ذخیره می‌شود؛ در غیر این صورت مسیر قدیمی JSONBin استفاده می‌شود. */
 const W=()=>!!(window.DivarApi&&DivarApi.isConfigured());
+function apiErrorDetail(e){
+  const status=Number(e&&e.status);
+  const message=(e&&e.message)||'خطای نامشخص';
+  const endpoint=W()?' — '+DivarApi.base():'';
+  return (status?'HTTP '+status+': ':'')+message+endpoint;
+}
 async function fetchRec(){
   if(W()){
     const [adsRes,setRes]=await Promise.all([DivarApi.adminAds('all'),DivarApi.adminSettings()]);
@@ -342,7 +348,9 @@ $('#reloadBtn').addEventListener('click',async()=>{
     netBar(true);renderDash();renderAds();renderSettings();toast('به‌روز شد');
   }catch(e){
     if(W()&&e&&e.status===401){backToGate();toast('نشست مدیریت منقضی شده؛ دوباره وارد شو');return}
-    netBar(false); /* نوار هشدار همان پیام را می‌دهد؛ توست تکراری نمی‌فرستیم */
+    const detail=apiErrorDetail(e);
+    netBar(false,'به‌روزرسانی ناموفق بود: '+detail);
+    toast('دریافت آگهی‌ها ناموفق بود: '+detail);
   }
 });
 
@@ -666,8 +674,8 @@ async function enter(){
       const c=recCache();
       if(c)rec={ads:c.ads,settings:c.settings||{}};
     }
-    netBar(false,'اتصال به سرور برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+' — داده‌های زیر آخرین نسخهٔ ذخیره‌شده است و ممکن است قدیمی باشد.');
-    toast('اتصال به سرور برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+'؛ تنظیمات و داده‌ها آفلاین نگه داشته می‌شوند');
+    netBar(false,'اتصال به سرور برقرار نشد ('+apiErrorDetail(e)+') — داده‌های زیر آخرین نسخهٔ ذخیره‌شده است و ممکن است قدیمی باشد.');
+    toast('اتصال به سرور برقرار نشد ('+apiErrorDetail(e)+')؛ تنظیمات و داده‌ها آفلاین نگه داشته می‌شوند');
   }
   $('#gate').style.display='none';
   $('#app').hidden=false;
@@ -683,7 +691,7 @@ async function enter(){
         renderDash();renderAds();
       }catch(e){
         if(W()&&e&&e.status===401){backToGate();toast('نشست مدیریت منقضی شده؛ دوباره وارد شو');return}
-        netBar(false,'اتصال به سرور برقرار نیست — داده‌های فعلی آخرین نسخهٔ ذخیره‌شده است؛ تایمر بعدی دوباره تلاش می‌کند.');
+        netBar(false,'اتصال به سرور برقرار نیست ('+apiErrorDetail(e)+') — داده‌های فعلی آخرین نسخهٔ ذخیره‌شده است؛ تایمر بعدی دوباره تلاش می‌کند.');
       }
     },30000);
   }
