@@ -327,7 +327,7 @@ async function sendAd(ad,photo){
         toast('ثبت شد و پس از تایید مدیر نمایش داده می‌شود');
       }catch(e){
         outbox.push(ad);save('ds_outbox',outbox);
-        toast('اینترنت قطع بود؛ در صف ارسال قرار گرفت و خودکار فرستاده می‌شود');
+        toast(e&&e.status&&e.message?('ارسال نشد: '+e.message+'؛ در صف ارسال ماند'):('اینترنت قطع بود؛ در صف ارسال قرار گرفت و خودکار فرستاده می‌شود'));
       }
     })();
     return;
@@ -473,7 +473,7 @@ async function loadAds(){
       storageFailed=true;
       userAds=load('ds_ads',[]);
       myPending=outbox.filter(a=>!userAds.some(r=>r.id===a.id));
-      toast('اتصال به سرور برقرار نشد؛ آگهی‌ها آفلاین نمایش داده می‌شوند');
+      toast('اتصال به سرور برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+'؛ آگهی‌ها آفلاین نمایش داده می‌شوند');
     }
     renderAll();
     return;

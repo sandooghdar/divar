@@ -257,7 +257,7 @@ document.querySelectorAll('.fchip').forEach(c=>c.addEventListener('click',()=>{
   renderAds();
 }));
 $('#reloadBtn').addEventListener('click',async()=>{
-  try{await fetchRec();renderDash();renderAds();toast('به‌روز شد')}catch(e){toast('اتصال برقرار نشد')}
+  try{await fetchRec();renderDash();renderAds();toast('به‌روز شد')}catch(e){toast('اتصال برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':''))}
 });
 
 /* ---------- eitaa ---------- */
@@ -366,6 +366,18 @@ async function eitaaSend(text,photoUrl){
   }
   return okAny?(unconf?{ok:true,unconfirmed:true}:{ok:true}):{ok:false,reason:'اتصال به ایتایار از طریق مرورگر برقرار نشد؛ رله یا هاست ایرانی لازم است'};
 }
+$('#healthBtn').addEventListener('click',async()=>{
+  if(!W()){toast('اول آدرس Worker را در تنظیمات بگذار و ذخیره کن');return}
+  toast('در حال بررسی سرور…');
+  try{
+    const h=await DivarApi.health();
+    if(h.db==='ok'&&h.kv==='ok'){toast('سرور سالم است؛ D1 و KV هر دو متصل‌اند');return}
+    const parts=[];
+    if(h.db!=='ok')parts.push('D1: '+(h.dbError||h.db));
+    if(h.kv!=='ok')parts.push('KV: '+(h.kvError||h.kv));
+    toast(parts.join(' | '));
+  }catch(e){toast('پاسخ از سرور نرسید: '+((e&&e.message)||'خطای شبکه'))}
+});
 $('#testSend').addEventListener('click',async()=>{
   toast('در حال ارسال…');
   /* حالت ورکر: ارسال آزمایشی سمت سرور انجام می‌شود (توکن در متغیر EITAA_BOT_TOKEN ورکر است) */
@@ -553,7 +565,7 @@ async function enter(){
       $('#gate').style.display='';
       return;
     }
-    toast('اتصال به فضای ذخیره برقرار نشد؛ داده‌ها آفلاین است');
+    toast('اتصال به فضای ذخیره برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+'؛ داده‌ها آفلاین است');
   }
   $('#gate').style.display='none';
   $('#app').hidden=false;

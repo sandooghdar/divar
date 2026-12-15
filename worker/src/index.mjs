@@ -430,7 +430,25 @@ async function route(request, env, ctx) {
   try {
     /* ----- عمومی ----- */
     if (path === '/api/health' && method === 'GET') {
-      return json({ ok: true, time: Date.now() });
+      /* عیب‌یابی: وضعیت واقعی بایندهای D1 و KV را می‌سنجد */
+      const out = { ok: true, time: Date.now(), db: 'unknown', kv: 'unknown' };
+      try {
+        if (!env.DB) throw new Error('دیتابیس D1 به Worker متصل نیست.');
+        await ensureSchema(env);
+        out.db = 'ok';
+      } catch (e) {
+        out.db = 'error';
+        out.dbError = String((e && e.message) || e);
+      }
+      try {
+        if (!env.KV) throw new Error('فضای KV به Worker متصل نیست.');
+        await env.KV.get('health-probe');
+        out.kv = 'ok';
+      } catch (e) {
+        out.kv = 'error';
+        out.kvError = String((e && e.message) || e);
+      }
+      return json(out);
     }
 
     if (path === '/api/ads' && method === 'GET') {
