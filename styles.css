@@ -267,3 +267,6 @@ html[data-theme="dark"] .field label{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}
 }
+
+/* نوار وضعیت اتصال: هشدار ثابت بالا صفحه در حالت آفلاین */
+.netbar{position:sticky;top:0;z-index:60;background:#8a4b08;color:#fff;font-size:12.5px;line-height:1.7;padding:7px 14px;text-align:center}

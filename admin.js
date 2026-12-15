@@ -24,6 +24,7 @@ async function fetchRec(){
       ads:Array.isArray(adsRes.ads)?adsRes.ads:[],
       settings:(setRes.settings&&typeof setRes.settings==='object')?setRes.settings:{}
     };
+    recCacheSave();
     return;
   }
   const r=await fetch(JSONBIN_URL+'/latest',{headers:{'X-Master-Key':JSONBIN_KEY}});
@@ -33,6 +34,7 @@ async function fetchRec(){
     ads:Array.isArray(d.record&&d.record.ads)?d.record.ads:[],
     settings:(d.record&&d.record.settings&&typeof d.record.settings==='object')?d.record.settings:{}
   };
+  recCacheSave();
 }
 async function putRec(){
   if(W()){await DivarApi.saveSettings(rec.settings);return}
@@ -51,6 +53,23 @@ function toast(msg){
   $('#toast').classList.add('show');
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2800);
+}
+
+/* ---------- نشانگر اتصال و نسخهٔ پشتیبان پنل ----------
+   در قطعیِ سرور، آخرین دادهٔ سالم از حافظهٔ مرورگر خوانده می‌شود و نوار هشدار
+   بالای پنل می‌نشیند تا دادهٔ کهنه به‌جای دادهٔ واقعی و بی‌نام دیده نشود. */
+function netBar(ok,msg){
+  const b=$('#netBar');if(!b)return;
+  if(ok){b.hidden=true;return}
+  b.textContent=msg||'اتصال به سرور برقرار نیست — داده‌های زیر آخرین نسخهٔ ذخیره‌شده است و ممکن است قدیمی باشد.';
+  b.hidden=false;
+}
+function recCache(){
+  try{const c=JSON.parse(localStorage.getItem('ds_admin_rec'));return (c&&Array.isArray(c.ads))?c:null}
+  catch(e){return null}
+}
+function recCacheSave(){
+  try{localStorage.setItem('ds_admin_rec',JSON.stringify({ads:rec.ads,settings:rec.settings,at:Date.now()}))}catch(e){}
 }
 
 /* ---------- password --------- */
@@ -272,7 +291,8 @@ document.querySelectorAll('.fchip').forEach(c=>c.addEventListener('click',()=>{
   renderAds();
 }));
 $('#reloadBtn').addEventListener('click',async()=>{
-  try{await fetchRec();renderDash();renderAds();toast('به‌روز شد')}catch(e){toast('اتصال برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':''))}
+  try{await fetchRec();netBar(true);renderDash();renderAds();toast('به‌روز شد')}
+  catch(e){netBar(false);toast('اتصال برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+'؛ داده‌های فعلی همان آخرین نسخهٔ ذخیره‌شده است')}
 });
 
 /* ---------- eitaa ---------- */
@@ -572,6 +592,7 @@ $('#themeBtn').addEventListener('click',()=>applyTheme(document.documentElement.
 async function enter(){
   try{
     await fetchRec();
+    netBar(true);
   }catch(e){
     if(W()&&e&&e.status===401){
       /* نشست Worker منقضی شده؛ دوباره به دروازهٔ ورود */
@@ -580,6 +601,11 @@ async function enter(){
       $('#gate').style.display='';
       return;
     }
+    if(!rec.ads.length){
+      const c=recCache();
+      if(c)rec={ads:c.ads,settings:c.settings||{}};
+    }
+    netBar(false,'اتصال به سرور برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+' — داده‌های زیر آخرین نسخهٔ ذخیره‌شده است و ممکن است قدیمی باشد.');
     toast('اتصال به فضای ذخیره برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+'؛ داده‌ها آفلاین است');
   }
   $('#gate').style.display='none';
@@ -589,7 +615,13 @@ async function enter(){
   if(!window.__dsAutoRefresh){
     window.__dsAutoRefresh=setInterval(async()=>{
       if(document.hidden)return;
-      try{await fetchRec();renderDash();renderAds()}catch(e){/* بی‌صدا؛ تایمر بعدی دوباره تلاش می‌کند */}
+      try{
+        await fetchRec();
+        netBar(true);
+        renderDash();renderAds();
+      }catch(e){
+        netBar(false,'اتصال به سرور برقرار نیست — داده‌های فعلی آخرین نسخهٔ ذخیره‌شده است؛ تایمر بعدی دوباره تلاش می‌کند.');
+      }
     },30000);
   }
 }

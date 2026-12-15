@@ -477,6 +477,8 @@ async function loadAds(){
       userAds=remoteAds.slice();
       save('ds_ads',userAds);
       storageFailed=false;
+      if(window.__dsRetry){clearTimeout(window.__dsRetry);window.__dsRetry=null}
+      netBar(true);
       applySettings();
       myPending=outbox.filter(a=>!remoteAds.some(r=>r.id===a.id));
       flushOutbox();
@@ -484,9 +486,13 @@ async function loadAds(){
       storageFailed=true;
       userAds=load('ds_ads',[]);
       myPending=outbox.filter(a=>!userAds.some(r=>r.id===a.id));
-      toast('اتصال به سرور برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+'؛ آگهی‌ها آفلاین نمایش داده می‌شوند');
+      toast('اتصال به سرور برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':''));
+      netBar(false,'اتصال به سرور برقرار نیست — آگهی‌های زیر نسخهٔ ذخیره‌شدهٔ قبلی مرورگر است و ممکن است قدیمی باشد. تا برگشتن اتصال خودکار دوباره تلاش می‌شود.');
     }
     renderAll();
+    if(storageFailed&&!window.__dsRetry){
+      window.__dsRetry=setTimeout(()=>{window.__dsRetry=null;loadAds()},20000);
+    }
     return;
   }
   if(!STORAGE_OK){renderAll();return}
@@ -500,6 +506,8 @@ async function loadAds(){
     userAds=remoteAds.slice();
     save('ds_ads',userAds);
     storageFailed=false;
+    if(window.__dsRetry){clearTimeout(window.__dsRetry);window.__dsRetry=null}
+    netBar(true);
     applySettings();
     /* آگهی‌های صف‌شدهٔ دفعات قبل: اگر هنوز روی سرور نیستند دوباره ارسال می‌شوند */
     myPending=outbox.filter(a=>!remoteAds.some(r=>r.id===a.id));
@@ -508,9 +516,13 @@ async function loadAds(){
     storageFailed=true;
     userAds=load('ds_ads',[]);
     myPending=outbox.filter(a=>!userAds.some(r=>r.id===a.id));
-    toast('اتصال به فضای ذخیره برقرار نشد؛ آگهی‌ها آفلاین نمایش داده می‌شوند');
+    toast('اتصال به فضای ذخیره برقرار نشد');
+    netBar(false,'اتصال به سرور برقرار نیست — آگهی‌های زیر نسخهٔ ذخیره‌شدهٔ قبلی مرورگر است و ممکن است قدیمی باشد.');
   }
   renderAll();
+  if(storageFailed&&!window.__dsRetry){
+    window.__dsRetry=setTimeout(()=>{window.__dsRetry=null;loadAds()},20000);
+  }
 }
 function renderAll(){renderChips();renderStories();renderGrid();renderFeatured();renderNeeds();renderTrust()}
 
@@ -621,6 +633,18 @@ function toast(msg){
   $('#toast').classList.add('show');
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2600);
+}
+/* نوار وضعیت اتصال: در قطعیِ سرور به‌جای دادهٔ بی‌نام، هشدار واضحِ «نسخهٔ قدیمی» بالا صفحه می‌نشیند */
+function netBar(ok,msg){
+  let b=$('#netBar');
+  if(!b){
+    b=document.createElement('div');
+    b.id='netBar';b.className='netbar';b.hidden=true;
+    document.body.prepend(b);
+  }
+  if(ok){b.hidden=true;return}
+  b.textContent=msg||'اتصال به سرور برقرار نیست — داده‌های نمایش‌داده‌شده ممکن است قدیمی باشند.';
+  b.hidden=false;
 }
 function applyTheme(t){
   document.documentElement.dataset.theme=t;

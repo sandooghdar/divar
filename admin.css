@@ -113,3 +113,6 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .acc.open .acc-arrow{transform:rotate(180deg)}
 .acc-body{padding:0 12px 12px}
 .acc-body .chips{display:flex;gap:6px;flex-wrap:wrap}
+
+/* نوار وضعیت اتصال: هشدار ثابت بالا پنل در حالت آفلاین */
+.netbar{position:sticky;top:0;z-index:60;background:#8a4b08;color:#fff;font-size:12.5px;line-height:1.7;padding:7px 14px;text-align:center;border-radius:8px;margin-bottom:10px}
