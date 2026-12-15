@@ -36,7 +36,7 @@ jobs:
       - name: Build static site
         run: |
           mkdir -p dist
-          cp index.html admin.html listing.html styles.css admin.css api.js app.js listing.js api-config.js dist/
+          cp index.html admin.html listing.html styles.css admin.css api.js admin.js app.js listing.js api-config.js dist/
 
       - name: Ensure Pages project exists
         env:
