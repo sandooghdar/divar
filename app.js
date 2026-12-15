@@ -5,7 +5,7 @@ const toEn=s=>String(s).replace(/[۰-۹]/g,d=>FA.indexOf(d)).replace(/[٠-٩]/g,
 const faNum=n=>Number(n||0).toLocaleString('fa-IR');
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
-/* ---------- تنظیمات JSONBin (ذخیره‌سازی ابری آگهی‌ها) ---------- */
+/* --------- تنظیمات JSONBin (ذخیره‌سازی ابری آگهی‌ها) ---------- */
 const JSONBIN_KEY='$2a$10$hczkBlMuKNZWA7/Cz7kGe.pbNzs2dCC/.F5i.QYiDOE1MJe57jnJW'; // کلید Master یا Access از jsonbin.io
 const JSONBIN_BIN='6b1bc1ee9ae09061bba726a4';   // شناسهٔ Bin که ساختارش {"ads":[],"settings":{}} است
 const JSONBIN_MODE='master';           // 'master' برای Master Key، 'access' برای Access Key
