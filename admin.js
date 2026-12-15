@@ -137,7 +137,7 @@ const ST_LABEL={pending:'در انتظار تایید',approved:'تاییدشد�
 const ST_CLASS={pending:'st-pending',approved:'st-approved',rejected:'st-rejected'};
 
 /* ---------- render ---------- */
-let filter='all';
+let filter='all',catFilter='all';
 function adImg(a){
   if(window.DivarApi&&DivarApi.isConfigured())return DivarApi.resolveImage(a);
   return a.image||'';
