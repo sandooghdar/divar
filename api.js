@@ -77,8 +77,8 @@ const DivarApi = (() => {
     deleteAd: (id) => request('/api/admin/ads/' + encodeURIComponent(id), { method: 'DELETE' }),
     adminSettings: () => request('/api/admin/settings'),
     saveSettings: (settings) => request('/api/admin/settings', { method: 'PUT', body: JSON.stringify(settings) }),
-    publish: (id, target) => request('/api/admin/publish', { method: 'POST', body: JSON.stringify({ id, target }), timeout: 45000 }),
-    testEitaa: (target, chatId) => request('/api/admin/test-eitaa', { method: 'POST', body: JSON.stringify({ target: target || 'channel', chatId: chatId || '' }), timeout: 45000 })
+    publish: (id, target) => request('/api/admin/publish', { method: 'POST', body: JSON.stringify({ id, target }), timeout: 90000 }),
+    testEitaa: (target, chatId) => request('/api/admin/test-eitaa', { method: 'POST', body: JSON.stringify({ target: target || 'channel', chatId: chatId || '' }), timeout: 90000 })
   };
 })();
 window.DivarApi = DivarApi;

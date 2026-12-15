@@ -292,6 +292,40 @@ test('تنظیمات در KV ذخیره و فقط فیلدهای عمومی بی
   assert.equal(settings.eitaaToken, undefined);
 });
 
+test('مهلت ایتا برای انتشار متن و عکس با خطای روشن پاسخ می‌دهد', async () => {
+  for (const withImage of [false, true]) {
+    const env = ENV();
+    const token = await login(env);
+    await handleRequest(authed('PUT', '/api/admin/settings', {
+      eitaaToken: 'test-token',
+      eitaaChatId: '@test-channel',
+      eitaaToChannel: true
+    }, token, env), env);
+    if (withImage) {
+      env.DB._tables.images.push({ id: 'test-image', mime: 'image/png', bytes: new Uint8Array([1, 2, 3]) });
+    }
+    const post = await handleRequest(REQ('/api/ads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...SAMPLE_AD, ...(withImage ? { imageId: 'test-image' } : {}) })
+    }), env);
+    const { ad } = await post.json();
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options) => {
+      assert.match(String(url), withImage ? /\/sendFile$/ : /\/sendMessage$/);
+      assert.ok(options.signal);
+      throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+    };
+    try {
+      const res = await handleRequest(authed('POST', '/api/admin/publish', { id: ad.id }, token, env), env);
+      assert.equal(res.status, 504);
+      assert.match((await res.json()).error, /وضعیت ارسال نامشخص است/);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  }
+});
+
 test('CORS برای مبدأ مجاز ست می‌شود', async () => {
   const env = ENV();
   const res = await handleRequest(REQ('/api/health', {

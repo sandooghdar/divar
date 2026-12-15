@@ -58,6 +58,7 @@ async function putRec(){
 
 /* ---------- toast ---------- */
 let toastTimer;
+let eitaaPublishing=false;
 function toast(msg){
   $('#toast').textContent=msg;
   $('#toast').classList.add('show');
@@ -236,6 +237,9 @@ document.addEventListener('click',async e=>{
   const a=byId(b.dataset.id);if(!a)return;
   const act=b.dataset.act;
   if(act==='send'){
+    if(eitaaPublishing)return;
+    eitaaPublishing=true;
+    b.disabled=true;
     try{
       toast('در حال ارسال به ایتا…');
       if(W()){
@@ -246,6 +250,7 @@ document.addEventListener('click',async e=>{
         toast(r.ok?(r.unconfirmed?'ارسال شد (تأیید تحویل از سرور ممکن نیست)؛ کانال را ببینید':'آگهی در ایتا منتشر شد'):'ارسال نشد: '+r.reason);
       }
     }catch(e){toast('ارسال نشد: '+(e&&e.message?e.message:'اتصال را بررسی کن'))}
+    finally{eitaaPublishing=false;b.disabled=false}
     return;
   }
   if(act==='approve'){
@@ -257,13 +262,16 @@ document.addEventListener('click',async e=>{
       renderDash();renderAds();
       if(rec.settings.autoPost){
         toast('در حال انتشار در ایتا…');
-        if(W()){
-          await DivarApi.publish(a.id);
-          toast('آگهی در ایتا منتشر شد');
-        }else{
-          const r=await eitaaSend(adText(a),adImg(a));
-          toast(r.ok?'آگهی در ایتا منتشر شد':'انتشار در ایتا ناموفق: '+r.reason);
-        }
+        eitaaPublishing=true;
+        try{
+          if(W()){
+            await DivarApi.publish(a.id);
+            toast('آگهی در ایتا منتشر شد');
+          }else{
+            const r=await eitaaSend(adText(a),adImg(a));
+            toast(r.ok?'آگهی در ایتا منتشر شد':'انتشار در ایتا ناموفق: '+r.reason);
+          }
+        }finally{eitaaPublishing=false}
       }
     }catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
   }
@@ -683,13 +691,14 @@ async function enter(){
   /* تازه‌سازی خودکار هر ۳۰ ثانیه تا آگهی‌های تازه بدون رفرش دستی ظاهر شوند */
   if(!window.__dsAutoRefresh){
     window.__dsAutoRefresh=setInterval(async()=>{
-      if(document.hidden)return;
+      if(document.hidden||eitaaPublishing)return;
       try{
         await fetchRec();
         if(mergeLocalIntoRec()){try{await putRec()}catch(e){}}
         netBar(true);
         renderDash();renderAds();
       }catch(e){
+        if(eitaaPublishing)return;
         if(W()&&e&&e.status===401){backToGate();toast('نشست مدیریت منقضی شده؛ دوباره وارد شو');return}
         netBar(false,'اتصال به سرور برقرار نیست ('+apiErrorDetail(e)+') — داده‌های فعلی آخرین نسخهٔ ذخیره‌شده است؛ تایمر بعدی دوباره تلاش می‌کند.');
       }
