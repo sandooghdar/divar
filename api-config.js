@@ -1,5 +1,5 @@
 /* پیکربندی API دیوار شهر
-   آدرس Worker کلودفلر؛ تا وقتی خالی باشد سایت از JSONBin استفاده می‌کند. */
+   درخواست‌های دامنهٔ GitHub Pages از پراکسی Cloudflare Pages عبور می‌کنند. */
 window.DIVAR_API_CONFIG = {
-  baseUrl: 'https://divar.play-metasats.workers.dev'
+  baseUrl: 'https://divar-shahr.pages.dev'
 };
