@@ -184,7 +184,15 @@ function renderAds(){
   if(catFilter!=='all')list=list.filter(a=>a.cat===catFilter);
   if(q)list=list.filter(a=>(a.title+' '+a.desc+' '+catOf(a.cat)).includes(q));
   list.sort((a,b)=>b.created-a.created);
-  $('#adList').innerHTML=list.length?list.map(adRow).join(''):'<div class="empty">آگهی‌ای با این فیلتر پیدا نشد.</div>';
+  if(list.length){$('#adList').innerHTML=list.map(adRow).join('');return}
+  /* حالت خالی: دلیلش را روشن بگوییم، نه فقط یک صفحهٔ بی‌خبر */
+  const nb=$('#netBar');
+  const offline=nb&&!nb.hidden;
+  $('#adList').innerHTML='<div class="empty">'+
+    (offline
+      ?'فهرست آگهی‌ها خالی نشان داده می‌شود چون اتصال به سرور برقرار نیست و نسخهٔ ذخیره‌شده‌ای هم در این مرورگر نیست. با برگشتن اتصال، تایمر خودکار دوباره می‌خواند.'
+      :'آگهی‌ای با این فیلتر پیدا نشد.')+
+    '</div>';
 }
 function renderSettings(){
   const d=localSet();
@@ -319,12 +327,21 @@ document.querySelectorAll('.fchip').forEach(c=>c.addEventListener('click',()=>{
   document.querySelectorAll('.fchip').forEach(x=>x.classList.toggle('active',x===c));
   renderAds();
 }));
+/* نشست مدیر منقضی شده: پاک کن و به دروازهٔ ورود برگرد */
+function backToGate(){
+  sessionStorage.removeItem('ds_admin');
+  sessionStorage.removeItem('ds_token');
+  $('#app').hidden=true;
+  $('#gate').style.display='';
+}
+
 $('#reloadBtn').addEventListener('click',async()=>{
   try{
     await fetchRec();
     if(mergeLocalIntoRec()){try{await putRec()}catch(e){}}
     netBar(true);renderDash();renderAds();renderSettings();toast('به‌روز شد');
   }catch(e){
+    if(W()&&e&&e.status===401){backToGate();toast('نشست مدیریت منقضی شده؛ دوباره وارد شو');return}
     netBar(false); /* نوار هشدار همان پیام را می‌دهد؛ توست تکراری نمی‌فرستیم */
   }
 });
@@ -665,6 +682,7 @@ async function enter(){
         netBar(true);
         renderDash();renderAds();
       }catch(e){
+        if(W()&&e&&e.status===401){backToGate();toast('نشست مدیریت منقضی شده؛ دوباره وارد شو');return}
         netBar(false,'اتصال به سرور برقرار نیست — داده‌های فعلی آخرین نسخهٔ ذخیره‌شده است؛ تایمر بعدی دوباره تلاش می‌کند.');
       }
     },30000);
