@@ -128,7 +128,9 @@ const SCHEMA_STATEMENTS = [
 )`
 ];
 
+let schemaReady = false;
 async function ensureSchema(env) {
+  if (schemaReady) return;
   if (!env.DB) throw new HttpError(500, 'دیتابیس D1 به Worker متصل نیست.');
   const stmts = SCHEMA_STATEMENTS.map((sql) => env.DB.prepare(sql));
   if (typeof env.DB.batch === 'function') {
@@ -136,6 +138,7 @@ async function ensureSchema(env) {
   } else {
     for (const s of stmts) await s.run();
   }
+  schemaReady = true;
 }
 
 function rowToAd(row) {
@@ -366,16 +369,41 @@ async function checkPassword(supplied, env) {
 
 /* ---------- ایتا ---------- */
 
-async function eitaaSend(env, settings, chatId, text, imageUrl) {
+/* عکس آگهی را برای آپلود مستقیم آماده می‌کند: از D1 یا از آدرس اینترنتی.
+   ایتایار در sendFile خودِ فایل را در پارامتر file می‌خواهد؛ آدرس می‌گیرد
+   ولی سرور ایتا (داخل ایران) به workers.dev دسترسی ندارد و عکس را جا می‌اندازد. */
+async function adImageOf(env, ad) {
+  if (ad.imageId) {
+    const row = await env.DB.prepare('SELECT mime, bytes FROM images WHERE id = ?').bind(ad.imageId).first();
+    if (row && row.bytes) {
+      const mime = row.mime || 'image/jpeg';
+      const ext = (String(mime).split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+      return { bytes: row.bytes, mime, name: 'photo.' + ext };
+    }
+  }
+  if (ad.image && /^https:\/\//.test(ad.image)) {
+    try {
+      const r = await fetch(ad.image);
+      if (r.ok) {
+        const mime = r.headers.get('content-type') || 'image/jpeg';
+        const ext = (String(mime).split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+        return { bytes: await r.arrayBuffer(), mime, name: 'photo.' + ext };
+      }
+    } catch (e) { /* عکس اینترنتی در دسترس نبود؛ بدون عکس می‌فرستیم */ }
+  }
+  return null;
+}
+
+async function eitaaSend(env, settings, chatId, text, image) {
   const token = settings.eitaaToken || env.EITAA_BOT_TOKEN;
   if (!token) throw new HttpError(400, 'توکن ایتایار تنظیم نشده است.');
   if (!chatId) throw new HttpError(400, 'شناسهٔ کانال یا گروه تنظیم نشده است.');
   const base = EITAA_API + '/' + token;
-  if (imageUrl) {
+  if (image) {
     const form = new FormData();
     form.append('chat_id', chatId);
     form.append('caption', text);
-    form.append('photo', imageUrl);
+    form.append('file', new File([image.bytes], image.name, { type: image.mime }));
     const res = await fetch(base + '/sendFile', { method: 'POST', body: form });
     const data = await res.json().catch(() => null);
     if (!data || data.ok !== true) {
@@ -598,20 +626,21 @@ async function route(request, env, ctx) {
         const ad = await getAd(env, String(body.id || ''));
         if (!ad) throw new HttpError(404, 'آگهی پیدا نشد.');
         const settings = await getSettings(env);
-        const origin = url.origin;
-        const imageUrl = ad.imageId ? origin + '/api/images/' + ad.imageId : (ad.image && /^https:\/\//.test(ad.image) ? ad.image : '');
         const text = adText(ad);
         const results = {};
         const targets = String(body.target || 'both');
+        const image = await adImageOf(env, ad);
+        const sends = [];
         if ((targets === 'channel' || targets === 'both') && toChannelOf(settings) && chatIdOf(settings)) {
-          results.channel = await eitaaSend(env, settings, chatIdOf(settings), text, imageUrl);
+          sends.push(eitaaSend(env, settings, chatIdOf(settings), text, image).then((r) => { results.channel = r; }));
         }
         if ((targets === 'group' || targets === 'both') && toGroupOf(settings) && groupIdOf(settings)) {
-          results.group = await eitaaSend(env, settings, groupIdOf(settings), text, imageUrl);
+          sends.push(eitaaSend(env, settings, groupIdOf(settings), text, image).then((r) => { results.group = r; }));
         }
-        if (!Object.keys(results).length) {
+        if (!sends.length) {
           throw new HttpError(400, 'مقصدی برای انتشار تنظیم نشده است؛ شناسهٔ کانال/گروه را در تنظیمات ذخیره و تیک انتشار را بزن.');
         }
+        await Promise.all(sends);
         return json({ ok: true, results });
       }
 
