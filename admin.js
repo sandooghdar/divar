@@ -27,7 +27,11 @@ async function fetchRec(){
     recCacheSave();
     return;
   }
-  const r=await fetch(JSONBIN_URL+'/latest',{headers:{'X-Master-Key':JSONBIN_KEY}});
+  const rac=new AbortController();
+  const rtm=setTimeout(()=>rac.abort(),15000);
+  let r;
+  try{r=await fetch(JSONBIN_URL+'/latest',{headers:{'X-Master-Key':JSONBIN_KEY},signal:rac.signal})}
+  finally{clearTimeout(rtm)}
   if(!r.ok)throw new Error('HTTP '+r.status);
   const d=await r.json();
   rec={
@@ -84,7 +88,11 @@ async function tryLogin(p){
       const r=await DivarApi.adminAuth(p);
       if(r&&r.token){sessionStorage.setItem('ds_token',r.token);return true}
       return false;
-    }catch(e){return false}
+    }catch(e){
+      /* خطای شبکه/مهلت اتصال را بالا می‌فرستیم تا پیام درست نشان داده شود، نه «رمز درست نیست» */
+      if(e&&e.status===0)throw e;
+      return false;
+    }
   }
   const h=await sha(p);
   let target;
@@ -629,10 +637,12 @@ $('#loginBtn').addEventListener('click',async()=>{
   const p=$('#pass').value;
   $('#gateErr').textContent='';
   $('#loginBtn').textContent='در حال بررسی…';
-  const ok=await tryLogin(p);
+  let ok=false,err='';
+  try{ok=await tryLogin(p)}
+  catch(e){err=(e&&e.message)||'خطای شبکه'}
   $('#loginBtn').textContent='ورود';
   if(ok){sessionStorage.setItem('ds_admin','1');enter()}
-  else $('#gateErr').textContent='رمز درست نیست';
+  else $('#gateErr').textContent=err||'رمز درست نیست';
 });
 $('#pass').addEventListener('keydown',e=>{if(e.key==='Enter')$('#loginBtn').click()});
 $('#logoutBtn').addEventListener('click',()=>{

@@ -56,8 +56,23 @@ class HttpError extends Error {
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers }
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }
   });
+}
+
+/* محدودکنندهٔ نرخ ساده روی KV: هر کلید در هر بازهٔ زمانی حداکثر max بار.
+   جلوی پیمایش رمز مدیریت و پُرکردن D1 با درخواست‌های بی‌رویه را می‌گیرد. */
+async function rateLimit(env, key, max, windowSec) {
+  if (!env.KV) return true;
+  const bucket = Math.floor(Date.now() / 1000 / windowSec);
+  const k = 'rl:' + key + ':' + bucket;
+  const cur = parseInt((await env.KV.get(k)) || '0', 10);
+  if (cur >= max) return false;
+  await env.KV.put(k, String(cur + 1), { expirationTtl: windowSec + 60 });
+  return true;
+}
+function clientIp(request) {
+  return request.headers.get('CF-Connecting-IP') || 'unknown';
 }
 
 function allowedOrigins(env) {
@@ -438,9 +453,10 @@ function eitaaFailMessage(data) {
 
 function adText(a) {
   const typeLabel = { sale: 'فروش', give: 'رایگان', loan: 'امانت', exchange: 'معاوضه', need: 'نیاز' }[a.type] || '';
+  const catLabel = { vehicles: 'خودرو', estate: 'املاک', digital: 'کالای دیجیتال', business: 'کسب‌وکار', jobs: 'استخدام', needs: 'نیازمندها', barter: 'معاوضه', other: 'متفرقه' }[a.cat] || a.cat;
   const lines = [
     '📢 ' + a.title,
-    '🗂 ' + a.cat,
+    '🗂 ' + catLabel,
     typeLabel ? '🏷 ' + typeLabel + (a.price ? ' — ' + a.price : '') : (a.price ? '💰 ' + a.price : ''),
     a.location ? '📍 ' + a.location : '',
     '',
@@ -493,6 +509,10 @@ async function route(request, env, ctx) {
     }
 
     if (path === '/api/ads' && method === 'POST') {
+      /* جلوی پُرشدن D1 با ثبت بی‌رویه: حداکثر ۲۰ ثبت در ساعت برای هر IP */
+      if (!(await rateLimit(env, 'sub:' + clientIp(request), 20, 3600))) {
+        throw new HttpError(429, 'تعداد ثبت آگهی زیاد است؛ یک ساعت دیگر دوباره امتحان کن.');
+      }
       const body = await readJson(request);
       const existing = await listAds(env, 'all');
       const ad = validateAd(body, false);
@@ -532,6 +552,10 @@ async function route(request, env, ctx) {
     }
 
     if (path === '/api/upload' && method === 'POST') {
+      /* حداکثر ۳۰ آپلود عکس در ساعت برای هر IP */
+      if (!(await rateLimit(env, 'up:' + clientIp(request), 30, 3600))) {
+        throw new HttpError(429, 'تعداد آپلود زیاد است؛ کمی بعد دوباره امتحان کن.');
+      }
       const body = await readJson(request);
       const id = await storeImage(env, body.data);
       return json({ id }, 201);
@@ -546,6 +570,10 @@ async function route(request, env, ctx) {
 
     /* ----- مدیر ----- */
     if (path === '/api/admin/auth' && method === 'POST') {
+      /* جلوی پیمایش رمز: حداکثر ۱۰ تلاش در هر ۱۰ دقیقه برای هر IP */
+      if (!(await rateLimit(env, 'auth:' + clientIp(request), 10, 600))) {
+        throw new HttpError(429, 'تلاش‌های زیاد؛ ده دقیقهٔ دیگر دوباره امتحان کن.');
+      }
       const body = await readJson(request);
       if (!(await checkPassword(String(body.password || ''), env))) {
         throw new HttpError(401, 'رمز مدیریت درست نیست.');
@@ -554,22 +582,24 @@ async function route(request, env, ctx) {
       return json({ token });
     }
 
-    /* تغییر رمز مدیریت از پنل (هش در تنظیمات KV ذخیره می‌شود) */
-    if (path === '/api/admin/password' && method === 'POST') {
-      const body = await readJson(request);
-      if (!(await checkPassword(String(body.oldPassword || ''), env))) {
-        throw new HttpError(401, 'رمز فعلی درست نیست.');
-      }
-      const next = String(body.newPassword || '');
-      if (next.length < 8) throw new HttpError(400, 'رمز جدید حداقل ۸ کاراکتر باشد.');
-      const settings = await getSettings(env);
-      settings.passHash = await sha256Hex(next);
-      await putSettings(env, settings);
-      return json({ ok: true });
-    }
-
     if (path.startsWith('/api/admin/')) {
       await requireAdmin(request, env);
+
+      /* تغییر رمز مدیریت از پنل (هش در تنظیمات KV ذخیره می‌شود).
+         داخل گیت نشست مدیر است: تغییر رمز نباید فقط با دانستن رمز فعلی و
+         بدون ورود، از بیرون قابل انجام باشد. */
+      if (path === '/api/admin/password' && method === 'POST') {
+        const body = await readJson(request);
+        if (!(await checkPassword(String(body.oldPassword || ''), env))) {
+          throw new HttpError(401, 'رمز فعلی درست نیست.');
+        }
+        const next = String(body.newPassword || '');
+        if (next.length < 8) throw new HttpError(400, 'رمز جدید حداقل ۸ کاراکتر باشد.');
+        const settings = await getSettings(env);
+        settings.passHash = await sha256Hex(next);
+        await putSettings(env, settings);
+        return json({ ok: true });
+      }
 
       if (path === '/api/admin/ads' && method === 'GET') {
         const status = url.searchParams.get('status') || 'all';

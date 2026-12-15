@@ -12,11 +12,24 @@ const DivarApi = (() => {
   }
   function isConfigured() { return !!base(); }
 
+  /* مهلت پیش‌فرض هر درخواست: ۱۲ ثانیه. بدون این، وقتی فیلتر لحظه‌ای درگیر است
+     مرورگر چند دقیقه معلق می‌ماند و ورود به پنل «دیر» به نظر می‌رسد. */
   async function request(path, options = {}) {
     const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
     const token = sessionStorage.getItem('ds_token');
     if (token && path.startsWith('/api/admin')) headers.Authorization = 'Bearer ' + token;
-    const res = await fetch(base() + path, { ...options, headers });
+    const ac = new AbortController();
+    const tm = setTimeout(() => ac.abort(), options.timeout || 12000);
+    let res;
+    try {
+      res = await fetch(base() + path, { ...options, headers, signal: ac.signal });
+    } catch (e) {
+      clearTimeout(tm);
+      const err = new Error('مهلت اتصال به سرور تمام شد یا شبکه در دسترس نیست');
+      err.status = 0;
+      throw err;
+    }
+    clearTimeout(tm);
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
     if (res.status === 401 && token) sessionStorage.removeItem('ds_token');
@@ -43,7 +56,7 @@ const DivarApi = (() => {
     getAd: (id) => request('/api/ads/' + encodeURIComponent(id)),
     submitAd: (ad) => request('/api/ads', { method: 'POST', body: JSON.stringify(ad) }),
     addView: (id) => request('/api/ads/' + encodeURIComponent(id) + '/view', { method: 'POST' }),
-    uploadImage: (dataUrl) => request('/api/upload', { method: 'POST', body: JSON.stringify({ data: dataUrl }) }),
+    uploadImage: (dataUrl) => request('/api/upload', { method: 'POST', body: JSON.stringify({ data: dataUrl }), timeout: 30000 }),
     publicSettings: () => request('/api/settings'),
     adminAuth: (password) => request('/api/admin/auth', { method: 'POST', body: JSON.stringify({ password }) }),
     changePassword: (oldPassword, newPassword) => request('/api/admin/password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) }),
@@ -52,8 +65,8 @@ const DivarApi = (() => {
     deleteAd: (id) => request('/api/admin/ads/' + encodeURIComponent(id), { method: 'DELETE' }),
     adminSettings: () => request('/api/admin/settings'),
     saveSettings: (settings) => request('/api/admin/settings', { method: 'PUT', body: JSON.stringify(settings) }),
-    publish: (id, target) => request('/api/admin/publish', { method: 'POST', body: JSON.stringify({ id, target }) }),
-    testEitaa: (target, chatId) => request('/api/admin/test-eitaa', { method: 'POST', body: JSON.stringify({ target: target || 'channel', chatId: chatId || '' }) })
+    publish: (id, target) => request('/api/admin/publish', { method: 'POST', body: JSON.stringify({ id, target }), timeout: 45000 }),
+    testEitaa: (target, chatId) => request('/api/admin/test-eitaa', { method: 'POST', body: JSON.stringify({ target: target || 'channel', chatId: chatId || '' }), timeout: 45000 })
   };
 })();
 window.DivarApi = DivarApi;
