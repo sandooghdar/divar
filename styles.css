@@ -127,8 +127,8 @@ html[data-theme="dark"] .chip{color:var(--muted)}
 .badge.soft{background:var(--canvas);color:var(--muted)}
 .cbody h3{margin:0 0 6px;font-size:13.5px;font-weight:700;line-height:1.6;min-height:22px}
 .cmeta{margin:0 0 10px;color:var(--muted);font-size:11px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}
-.loc{display:inline-flex;align-items:center;gap:3px;color:var(--green-dark);font-weight:600}
-.loc .icon{width:13px;height:13px}
+.loc{display:block;max-width:100%;margin:0 0 6px;color:var(--green-dark);font-weight:600;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.loc .icon{width:13px;height:13px;vertical-align:-2px}
 .cprice{margin:0 0 10px;font-size:13.5px;font-weight:800;color:var(--green-dark)}
 .cfoot{display:flex;align-items:center;gap:12px;border-top:1px dashed var(--line);padding-top:9px}
 .stat{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:11px}

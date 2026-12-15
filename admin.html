@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>پنل مدیریت دیوار شهر</title>
-<link rel="stylesheet" href="admin.css?v=8">
+<link rel="stylesheet" href="admin.css?v=9">
 </head>
 <body>
 
@@ -68,6 +68,10 @@
         <button class="fchip" data-f="rejected">ردشده</button>
         <input id="adq" placeholder="جست‌وجو در آگهی‌ها…" style="flex:1;min-width:140px">
         <button class="btn btn-ghost btn-sm" id="reloadBtn">به‌روزرسانی</button>
+      </div>
+      <div class="acc" id="catAcc">
+        <button class="acc-head" id="catAccHead" type="button">دسته‌بندی‌ها<span class="acc-arrow">▾</span></button>
+        <div class="acc-body" id="catAccBody" hidden><div class="chips" id="catChips"></div></div>
       </div>
       <div id="adList"></div>
     </div>
@@ -163,8 +167,8 @@
 
 <div id="toast"></div>
 
-<script src="api-config.js?v=8"></script>
-<script src="api.js?v=8"></script>
-<script src="admin.js?v=8"></script>
+<script src="api-config.js?v=9"></script>
+<script src="api.js?v=9"></script>
+<script src="admin.js?v=9"></script>
 </body>
 </html>

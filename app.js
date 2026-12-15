@@ -137,7 +137,8 @@ function renderGrid(){
       <div class="cbody">
         <div class="badges">${badgeHtml(a)}</div>
         <h3>${esc(a.title)}</h3>
-        <div class="cmeta">${a.location?`<span class="loc"><svg class="icon"><use href="#i-pin"/></svg>${esc(a.location)}</span> `:''}${esc(a.desc)}</div>
+        ${a.location?`<div class="loc"><svg class="icon"><use href="#i-pin"/></svg>${esc(a.location)}</div>`:''}
+        <div class="cmeta">${esc(a.desc)}</div>
         <div class="cprice">${esc(a.price)}</div>
         <div class="cfoot">
           <span class="stat"><svg class="icon"><use href="#i-eye"/></svg>${faNum(viewsOf(a))}</span>
@@ -324,9 +325,12 @@ async function sendAd(ad,photo){
           ad.imageId=up.id;
         }
         await DivarApi.submitAd({title:ad.title,cat:ad.cat,price:ad.price,phone:ad.phone,desc:ad.desc,type:ad.type,location:ad.location,imageId:ad.imageId||'',image:''});
+        const i=myPending.indexOf(ad);if(i>-1){myPending.splice(i,1);save('ds_mypending',myPending)}
+        renderGrid();
         toast('ثبت شد و پس از تایید مدیر نمایش داده می‌شود');
       }catch(e){
-        outbox.push(ad);save('ds_outbox',outbox);
+        /* عکس همراه آگهی در صف نگه داشته می‌شود تا در تلاش بعدی گم نشود */
+        outbox.push(Object.assign({},ad,photo&&!ad.imageId?{photo}:{}));save('ds_outbox',outbox);
         toast(e&&e.status&&e.message?('ارسال نشد: '+e.message+'؛ در صف ارسال ماند'):('اینترنت قطع بود؛ در صف ارسال قرار گرفت و خودکار فرستاده می‌شود'));
       }
     })();
@@ -420,16 +424,23 @@ async function saveAds(){
 /* آگهی‌های صف‌شده را دوباره به سرور می‌فرستد؛ با موفقیت صف خالی می‌شود */
 async function flushOutbox(){
   if(!outbox.length)return;
-  /* حالت ورکر: هر آگهی صف‌شده با POST دوباره فرستاده می‌شود */
+  /* حالت ورکر: هر آگهی صف‌شده دوباره فرستاده می‌شود؛ عکسش اول آپلود می‌شود */
   if(window.DivarApi&&DivarApi.isConfigured()){
-    const remain=[];
+    const remain=[];let sent=0,lastErr='';
     for(const ad of outbox){
       try{
-        await DivarApi.submitAd({title:ad.title,cat:ad.cat,price:ad.price,phone:ad.phone,desc:ad.desc,type:ad.type||'sale',location:ad.location||'',imageId:ad.imageId||'',image:ad.image&&ad.image.startsWith('data:')?ad.image:''});
-      }catch(e){remain.push(ad)}
+        let imageId=ad.imageId||'';
+        if(!imageId&&ad.photo&&ad.photo.startsWith('data:')){
+          try{imageId=(await DivarApi.uploadImage(ad.photo)).id}catch(e){lastErr=(e&&e.message)||''}
+        }
+        await DivarApi.submitAd({title:ad.title,cat:ad.cat,price:ad.price,phone:ad.phone,desc:ad.desc,type:ad.type||'sale',location:ad.location||'',imageId,image:ad.image&&ad.image.startsWith('data:')?ad.image:''});
+        sent++;
+      }catch(e){remain.push(ad);lastErr=(e&&e.message)||lastErr||'خطای شبکه'}
     }
     outbox=remain;save('ds_outbox',outbox);
-    if(!remain.length){myPending=[];renderGrid()}
+    if(sent)toast(faNum(sent)+' آگهی از صف ارسال فرستاده شد');
+    if(remain.length&&lastErr)toast('ارسال از صف ناموفق ماند: '+lastErr);
+    if(!remain.length){myPending=[];save('ds_mypending',myPending);renderGrid()}
     return;
   }
   if(!STORAGE_OK)return;

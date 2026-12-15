@@ -63,13 +63,17 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .fchip{padding:7px 12px;border-radius:20px;background:var(--surface2);border:1px solid var(--line);font-size:12.5px;color:var(--muted)}
 .fchip.active{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .toolbar input{max-width:220px}
-.adrow{display:flex;gap:12px;align-items:flex-start;padding:13px 0;border-bottom:1px solid var(--line)}
+.adrow{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start;padding:13px 0;border-bottom:1px solid var(--line)}
 .adrow:last-child{border-bottom:none}
-.ad-main{flex:1;min-width:0}
+.ad-thumb{grid-row:1/3;width:86px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--surface2)}
+.adrow.noimg .ad-main{grid-column:1/-1}
+.ad-main{min-width:0}
+.ad-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ad-title{font-weight:700;font-size:14px}
 .ad-meta{font-size:12px;color:var(--muted);margin-top:3px;display:flex;gap:10px;flex-wrap:wrap}
 .ad-desc{font-size:12.5px;color:var(--muted);margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.ad-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ad-actions{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-start;border-top:1px dashed var(--line);margin-top:6px;padding-top:8px}
+.adrow.noimg .ad-actions{grid-column:1/-1}
 .status{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px}
 .st-pending{background:rgba(232,185,62,.15);color:var(--gold)}
 .st-approved{background:var(--accent-soft);color:var(--accent)}
@@ -99,5 +103,13 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .link{color:var(--accent);font-size:12.5px;text-decoration:none}
 
 /* thumbnail of ad image in list rows */
-.ad-thumb{width:86px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex-shrink:0;background:var(--surface2)}
 @media (max-width:560px){.ad-thumb{width:64px;height:52px}}
+
+/* آکاردئون دسته‌بندی‌ها */
+.acc{border:1px solid var(--line);border-radius:10px;margin:10px 0 4px;overflow:hidden}
+.acc-head{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:none;color:var(--text);font-size:13px;font-weight:600;padding:10px 12px;cursor:pointer}
+.acc-head:hover{background:var(--surface2)}
+.acc-arrow{transition:transform .15s ease;color:var(--muted)}
+.acc.open .acc-arrow{transform:rotate(180deg)}
+.acc-body{padding:0 12px 12px}
+.acc-body .chips{display:flex;gap:6px;flex-wrap:wrap}

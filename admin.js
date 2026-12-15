@@ -98,17 +98,16 @@ function adRow(a){
   acts+=`<button class="btn btn-ghost btn-sm" data-act="edit" data-id="${a.id}">ویرایش</button>`;
   acts+=`<button class="btn btn-danger btn-sm" data-act="del" data-id="${a.id}">حذف</button>`;
   const img=adImg(a);
-  return `<div class="adrow">
+  return `<div class="adrow${img?'':' noimg'}">
     ${img?`<img class="ad-thumb" src="${esc(img)}" alt="" loading="lazy">`:''}
     <div class="ad-main">
-      <div class="ad-title">${esc(a.title)}</div>
+      <div class="ad-top"><span class="ad-title">${esc(a.title)}</span><span class="status ${ST_CLASS[st]}">${ST_LABEL[st]}</span></div>
       <div class="ad-meta">
         <span>${esc(catOf(a.cat))}</span><span>${esc(a.price||'')}</span>
         <span>${timeAgo(a.created)}</span>
-        <span class="status ${ST_CLASS[st]}">${ST_LABEL[st]}</span>
+        <span dir="ltr">${esc(a.phone||'')}</span>
       </div>
       <div class="ad-desc">${esc(a.desc||'')}</div>
-      <div class="ad-meta"><span dir="ltr">${esc(a.phone||'')}</span></div>
     </div>
     <div class="ad-actions">${acts}</div>
   </div>`;
@@ -135,6 +134,7 @@ function renderDash(){
 function renderAds(){
   const q=($('#adq').value||'').trim();
   let list=rec.ads.filter(a=>filter==='all'||stOf(a)===filter);
+  if(catFilter!=='all')list=list.filter(a=>a.cat===catFilter);
   if(q)list=list.filter(a=>(a.title+' '+a.desc+' '+catOf(a.cat)).includes(q));
   list.sort((a,b)=>b.created-a.created);
   $('#adList').innerHTML=list.length?list.map(adRow).join(''):'<div class="empty">آگهی‌ای با این فیلتر پیدا نشد.</div>';
@@ -251,6 +251,21 @@ $('#tabs').addEventListener('click',e=>{
   if(t.dataset.tab==='keys')renderVault();
 });
 $('#adq').addEventListener('input',renderAds);
+/* آکاردئون دسته‌بندی‌ها در تب آگهی‌ها */
+$('#catAccHead').addEventListener('click',()=>{
+  const body=$('#catAccBody');
+  body.hidden=!body.hidden;
+  $('#catAcc').classList.toggle('open',!body.hidden);
+});
+(function buildCatChips(){
+  const box=$('#catChips');
+  box.innerHTML='<button class="fchip active" data-cat="all">همه</button>'+Object.entries(CATS).map(([k,v])=>`<button class="fchip" data-cat="${k}">${v}</button>`).join('');
+  box.querySelectorAll('.fchip').forEach(c=>c.addEventListener('click',()=>{
+    catFilter=c.dataset.cat;
+    box.querySelectorAll('.fchip').forEach(x=>x.classList.toggle('active',x===c));
+    renderAds();
+  }));
+})();
 document.querySelectorAll('.fchip').forEach(c=>c.addEventListener('click',()=>{
   filter=c.dataset.f;
   document.querySelectorAll('.fchip').forEach(x=>x.classList.toggle('active',x===c));
@@ -570,6 +585,13 @@ async function enter(){
   $('#gate').style.display='none';
   $('#app').hidden=false;
   renderDash();renderAds();renderSettings();
+  /* تازه‌سازی خودکار هر ۳۰ ثانیه تا آگهی‌های تازه بدون رفرش دستی ظاهر شوند */
+  if(!window.__dsAutoRefresh){
+    window.__dsAutoRefresh=setInterval(async()=>{
+      if(document.hidden)return;
+      try{await fetchRec();renderDash();renderAds()}catch(e){/* بی‌صدا؛ تایمر بعدی دوباره تلاش می‌کند */}
+    },30000);
+  }
 }
 $('#loginBtn').addEventListener('click',async()=>{
   const p=$('#pass').value;
