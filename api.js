@@ -5,15 +5,17 @@
 
 const DivarApi = (() => {
   function base() {
-    /* روی Cloudflare Pages همه‌چیز same-origin است: پراکسی /api/* همان دامنه
-       را به Worker می‌فرستد و نیازی به آدرس workers.dev نیست. */
+    const config = window.DIVAR_API_CONFIG || {};
+    const configured = String(config.baseUrl || '').replace(/\/+$/, '');
     try {
-      if (String(location.hostname || '').endsWith('.pages.dev')) return location.origin;
+      const hostname = String(location.hostname || '');
+      /* Pages پراکسی را هم‌مبدأ ارائه می‌کند؛ GitHub Pages باید از پراکسی تنظیم‌شده استفاده کند. */
+      if (hostname.endsWith('.pages.dev')) return location.origin;
+      if (hostname.endsWith('.github.io') && configured) return configured;
     } catch (e) { /* غیرمرورگر */ }
     const stored = localStorage.getItem('ds_api_base');
     if (stored) return stored.replace(/\/+$/, '');
-    const config = window.DIVAR_API_CONFIG || {};
-    return String(config.baseUrl || '').replace(/\/+$/, '');
+    return configured;
   }
   function isConfigured() { return !!base(); }
 
