@@ -6,6 +6,8 @@
 const EITAA_API = 'https://eitaayar.ir/api';
 const MAX_BODY_BYTES = 700_000;          // سقف بدنهٔ JSON (بایت)
 const MAX_IMAGE_BYTES = 450_000;         // سقف عکس پس از فشرده‌سازی سمت کاربر
+const EITAA_TIMEOUT_MS = 60_000;
+const IMAGE_DOWNLOAD_TIMEOUT_MS = 15_000;
 const SESSION_TTL = 60 * 60 * 12;        // ۱۲ ساعت
 const LISTING_TYPES = new Set(['sale', 'give', 'loan', 'exchange', 'need']);
 const STATUSES = new Set(['pending', 'approved', 'rejected']);
@@ -58,6 +60,28 @@ function json(data, status = 200, headers = {}) {
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }
   });
+}
+
+async function withTimeout(operation, timeoutMs, message) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await operation(controller.signal);
+  } catch (error) {
+    if (error && error.name === 'AbortError') throw new HttpError(504, message);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function responseJsonOrNull(response, signal) {
+  try {
+    return await response.json();
+  } catch (error) {
+    if (signal.aborted || (error && error.name === 'AbortError')) throw error;
+    return null;
+  }
 }
 
 /* محدودکنندهٔ نرخ ساده روی KV: هر کلید در هر بازهٔ زمانی حداکثر max بار.
@@ -395,16 +419,21 @@ async function adImageOf(env, ad) {
       const ext = (String(mime).split('/')[1] || 'jpg').replace('jpeg', 'jpg');
       return { bytes: row.bytes, mime, name: 'photo.' + ext };
     }
+    throw new HttpError(404, 'عکس این آگهی در سرور پیدا نشد؛ آگهی را دوباره ذخیره و تلاش کن.');
   }
   if (ad.image && /^https:\/\//.test(ad.image)) {
-    try {
-      const r = await fetch(ad.image);
-      if (r.ok) {
-        const mime = r.headers.get('content-type') || 'image/jpeg';
-        const ext = (String(mime).split('/')[1] || 'jpg').replace('jpeg', 'jpg');
-        return { bytes: await r.arrayBuffer(), mime, name: 'photo.' + ext };
-      }
-    } catch (e) { /* عکس اینترنتی در دسترس نبود؛ بدون عکس می‌فرستیم */ }
+    const { response, bytes } = await withTimeout(async (signal) => {
+      const response = await fetch(ad.image, { signal });
+      if (!response.ok) throw new HttpError(502, 'دریافت عکس آگهی ناموفق بود (HTTP ' + response.status + ')؛ ارسال انجام نشد.');
+      const contentLength = Number(response.headers.get('content-length') || 0);
+      if (contentLength > MAX_IMAGE_BYTES) throw new HttpError(413, 'حجم عکس آگهی بیش از حد مجاز است؛ ارسال انجام نشد.');
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength > MAX_IMAGE_BYTES) throw new HttpError(413, 'حجم عکس آگهی بیش از حد مجاز است؛ ارسال انجام نشد.');
+      return { response, bytes };
+    }, IMAGE_DOWNLOAD_TIMEOUT_MS, 'دریافت عکس آگهی بیش از ۱۵ ثانیه طول کشید؛ ارسال انجام نشد.');
+    const mime = response.headers.get('content-type') || 'image/jpeg';
+    const ext = (String(mime).split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+    return { bytes, mime, name: 'photo.' + ext };
   }
   return null;
 }
@@ -419,19 +448,30 @@ async function eitaaSend(env, settings, chatId, text, image) {
     form.append('chat_id', chatId);
     form.append('caption', text);
     form.append('file', new File([image.bytes], image.name, { type: image.mime }));
-    const res = await fetch(base + '/sendFile', { method: 'POST', body: form });
-    const data = await res.json().catch(() => null);
+    const { res, data } = await withTimeout(async (signal) => {
+      const res = await fetch(base + '/sendFile', { method: 'POST', body: form, signal });
+      return { res, data: await responseJsonOrNull(res, signal) };
+    }, EITAA_TIMEOUT_MS, 'پاسخ ایتا پس از ۶۰ ثانیه دریافت نشد؛ وضعیت ارسال نامشخص است. پیش از تلاش دوباره، مقصد را بررسی کن.');
+    if (!res.ok) {
+      throw new HttpError(502, 'ارسال عکس به ایتا ناموفق بود (HTTP ' + res.status + '): ' + eitaaFailMessage(data));
+    }
     if (!data || data.ok !== true) {
       throw new HttpError(502, 'ارسال عکس به ایتا ناموفق بود: ' + eitaaFailMessage(data));
     }
     return data;
   }
-  const res = await fetch(base + '/sendMessage', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text })
-  });
-  const data = await res.json().catch(() => null);
+  const { res, data } = await withTimeout(async (signal) => {
+    const res = await fetch(base + '/sendMessage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text }),
+      signal
+    });
+    return { res, data: await responseJsonOrNull(res, signal) };
+  }, EITAA_TIMEOUT_MS, 'پاسخ ایتا پس از ۶۰ ثانیه دریافت نشد؛ وضعیت ارسال نامشخص است. پیش از تلاش دوباره، مقصد را بررسی کن.');
+  if (!res.ok) {
+    throw new HttpError(502, 'ارسال پیام به ایتا ناموفق بود (HTTP ' + res.status + '): ' + eitaaFailMessage(data));
+  }
   if (!data || data.ok !== true) {
     throw new HttpError(502, eitaaFailMessage(data));
   }
@@ -683,8 +723,10 @@ async function route(request, env, ctx) {
         const base = EITAA_API + '/' + token;
         /* getMe: فقط اعتبارسنجی توکن؛ پاسخ خام سرور برگردانده می‌شود */
         if (target === 'getMe') {
-          const res = await fetch(base + '/getMe');
-          const data = await res.json().catch(() => null);
+          const { data } = await withTimeout(async (signal) => {
+            const res = await fetch(base + '/getMe', { signal });
+            return { res, data: await responseJsonOrNull(res, signal) };
+          }, EITAA_TIMEOUT_MS, 'دریافت پاسخ ایتا پس از ۶۰ ثانیه ناموفق شد.');
           return json({ ok: !!(data && data.ok === true), tokenSource: settings.eitaaToken ? 'settings' : 'env', data });
         }
         /* شناسهٔ مقصد بر اساس دکمهٔ آزمایش انتخاب می‌شود */
@@ -700,12 +742,15 @@ async function route(request, env, ctx) {
           if (chatId && !chatId.startsWith('@')) chatId = '@' + chatId;
         } else if (target === 'custom') chatId = String(body.chatId || '').trim();
         if (!chatId) throw new HttpError(400, 'شناسهٔ مقصد (' + target + ') در تنظیمات ذخیره نشده است.');
-        const res = await fetch(base + '/sendMessage', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: chatId, text: 'آزمایش ارسال دیوار شهر ✅ (' + target + ')' })
-        });
-        const data = await res.json().catch(() => null);
+        const { res, data } = await withTimeout(async (signal) => {
+          const res = await fetch(base + '/sendMessage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: chatId, text: 'آزمایش ارسال دیوار شهر ✅ (' + target + ')' }),
+            signal
+          });
+          return { res, data: await responseJsonOrNull(res, signal) };
+        }, EITAA_TIMEOUT_MS, 'پاسخ ایتا پس از ۶۰ ثانیه دریافت نشد؛ وضعیت ارسال نامشخص است.');
         return json({ ok: !!(data && data.ok === true), chatId, data });
       }
     }
