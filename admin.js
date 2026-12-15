@@ -76,6 +76,26 @@ function recCacheSave(){
   try{localStorage.setItem('ds_admin_rec',JSON.stringify({ads:rec.ads,settings:rec.settings,at:Date.now()}))}catch(e){}
 }
 
+/* پیش‌نویس محلی تنظیمات: وقتی سرور در دسترس نیست، تنظیمات همین‌جا می‌مانند
+   و با برگشتن اتصال خودکار به سرور فرستاده می‌شوند. */
+function localSet(){
+  try{return JSON.parse(localStorage.getItem('ds_admin_set')||'{}')}catch(e){return{}}
+}
+function localSetSave(s){
+  try{localStorage.setItem('ds_admin_set',JSON.stringify(s||{}))}catch(e){}
+}
+/* فیلدهای خالی سرور را از پیش‌نویس محلی پر می‌کند؛ مقدار سرور هیچ‌وقت بازنویسی نمی‌شود */
+function mergeLocalIntoRec(){
+  const d=localSet();let changed=false;
+  for(const k of ['siteTitle','eitaaUrl','welcome','eitaaToken','eitaaChatId','eitaaGroupId','relayUrl','imgbbKey']){
+    if(d[k]&&!String(rec.settings[k]||'').trim()){rec.settings[k]=d[k];changed=true}
+  }
+  for(const k of ['eitaaToChannel','eitaaToGroup','autoPost']){
+    if(d[k]!==undefined&&rec.settings[k]===undefined){rec.settings[k]=d[k];changed=true}
+  }
+  return changed;
+}
+
 /* ---------- password --------- */
 const DEFAULT_PASS='divar1405';
 async function sha(s){
@@ -167,18 +187,19 @@ function renderAds(){
   $('#adList').innerHTML=list.length?list.map(adRow).join(''):'<div class="empty">آگهی‌ای با این فیلتر پیدا نشد.</div>';
 }
 function renderSettings(){
-  try{$('#sApiBase').value=localStorage.getItem('ds_api_base')||''}catch(e){}
-  $('#sTitle').value=rec.settings.siteTitle||'';
-  $('#sEitaa').value=rec.settings.eitaaUrl||'';
-  $('#sWelcome').value=rec.settings.welcome||'';
-  $('#sEitaaToken').value=rec.settings.eitaaToken||'';
-  $('#sEitaaChat').value=rec.settings.eitaaChatId||'';
-  $('#sEitaaGroup').value=rec.settings.eitaaGroupId||'';
-  $('#sToChannel').checked=rec.settings.eitaaToChannel!==undefined?!!rec.settings.eitaaToChannel:!!(rec.settings.eitaaChatId||'').trim();
-  $('#sToGroup').checked=!!rec.settings.eitaaToGroup;
-  $('#sRelay').value=rec.settings.relayUrl||'';
-  $('#sImgbb').value=rec.settings.imgbbKey||'';
-  $('#sAutoPost').checked=!!rec.settings.autoPost;
+  const d=localSet();
+  try{$('#sApiBase').value=localStorage.getItem('ds_api_base')||d.apiBase||''}catch(e){}
+  $('#sTitle').value=rec.settings.siteTitle||d.siteTitle||'';
+  $('#sEitaa').value=rec.settings.eitaaUrl||d.eitaaUrl||'';
+  $('#sWelcome').value=rec.settings.welcome||d.welcome||'';
+  $('#sEitaaToken').value=rec.settings.eitaaToken||d.eitaaToken||'';
+  $('#sEitaaChat').value=rec.settings.eitaaChatId||d.eitaaChatId||'';
+  $('#sEitaaGroup').value=rec.settings.eitaaGroupId||d.eitaaGroupId||'';
+  $('#sToChannel').checked=rec.settings.eitaaToChannel!==undefined?!!rec.settings.eitaaToChannel:(d.eitaaToChannel!==undefined?!!d.eitaaToChannel:!!(rec.settings.eitaaChatId||d.eitaaChatId||'').trim());
+  $('#sToGroup').checked=rec.settings.eitaaToGroup!==undefined?!!rec.settings.eitaaToGroup:!!d.eitaaToGroup;
+  $('#sRelay').value=rec.settings.relayUrl||d.relayUrl||'';
+  $('#sImgbb').value=rec.settings.imgbbKey||d.imgbbKey||'';
+  $('#sAutoPost').checked=rec.settings.autoPost!==undefined?!!rec.settings.autoPost:!!d.autoPost;
 }
 
 /* ---------- actions ---------- */
@@ -299,8 +320,13 @@ document.querySelectorAll('.fchip').forEach(c=>c.addEventListener('click',()=>{
   renderAds();
 }));
 $('#reloadBtn').addEventListener('click',async()=>{
-  try{await fetchRec();netBar(true);renderDash();renderAds();toast('به‌روز شد')}
-  catch(e){netBar(false);toast('اتصال برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+'؛ داده‌های فعلی همان آخرین نسخهٔ ذخیره‌شده است')}
+  try{
+    await fetchRec();
+    if(mergeLocalIntoRec()){try{await putRec()}catch(e){}}
+    netBar(true);renderDash();renderAds();renderSettings();toast('به‌روز شد');
+  }catch(e){
+    netBar(false); /* نوار هشدار همان پیام را می‌دهد؛ توست تکراری نمی‌فرستیم */
+  }
 });
 
 /* ---------- eitaa ---------- */
@@ -507,8 +533,8 @@ $('#diagWithAt').addEventListener('click',()=>{
 
 /* settings save */
 $('#saveSet').addEventListener('click',async()=>{
+  const ab=$('#sApiBase').value.trim().replace(/\/+$/,'');
   try{
-    const ab=$('#sApiBase').value.trim().replace(/\/+$/,'');
     if(ab)localStorage.setItem('ds_api_base',ab);else localStorage.removeItem('ds_api_base');
   }catch(e){}
   rec.settings.siteTitle=$('#sTitle').value.trim();
@@ -522,7 +548,15 @@ $('#saveSet').addEventListener('click',async()=>{
   rec.settings.relayUrl=$('#sRelay').value.trim();
   rec.settings.imgbbKey=$('#sImgbb').value.trim();
   rec.settings.autoPost=$('#sAutoPost').checked;
-  try{await putRec();toast('تنظیمات ذخیره شد')}catch(e){toast('ذخیره نشد؛ اتصال را بررسی کن')}
+  /* اول ذخیرهٔ محلی: حتی اگر سرور در دسترس نباشد، تنظیمات از دست نمی‌روند */
+  localSetSave(rec.settings);
+  try{
+    await putRec();
+    toast('تنظیمات ذخیره شد');
+  }catch(e){
+    netBar(false);
+    toast('تنظیمات در همین مرورگر ذخیره شد؛ ارسال به سرور نشد و با برگشتن اتصال خودکار فرستاده می‌شود');
+  }
 });
 
 /* password change */
@@ -600,6 +634,8 @@ $('#themeBtn').addEventListener('click',()=>applyTheme(document.documentElement.
 async function enter(){
   try{
     await fetchRec();
+    /* اگر تنظیماتی آفلاین ذخیره شده بود و روی سرور خالی بود، حالا خودکار برود */
+    if(mergeLocalIntoRec()){try{await putRec()}catch(e){}}
     netBar(true);
   }catch(e){
     if(W()&&e&&e.status===401){
@@ -614,7 +650,7 @@ async function enter(){
       if(c)rec={ads:c.ads,settings:c.settings||{}};
     }
     netBar(false,'اتصال به سرور برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+' — داده‌های زیر آخرین نسخهٔ ذخیره‌شده است و ممکن است قدیمی باشد.');
-    toast('اتصال به فضای ذخیره برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+'؛ داده‌ها آفلاین است');
+    toast('اتصال به سرور برقرار نشد'+(e&&e.message&&e.status?' ('+e.message+')':'')+'؛ تنظیمات و داده‌ها آفلاین نگه داشته می‌شوند');
   }
   $('#gate').style.display='none';
   $('#app').hidden=false;
@@ -625,6 +661,7 @@ async function enter(){
       if(document.hidden)return;
       try{
         await fetchRec();
+        if(mergeLocalIntoRec()){try{await putRec()}catch(e){}}
         netBar(true);
         renderDash();renderAds();
       }catch(e){
