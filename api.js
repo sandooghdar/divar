@@ -5,6 +5,11 @@
 
 const DivarApi = (() => {
   function base() {
+    /* روی Cloudflare Pages همه‌چیز same-origin است: پراکسی /api/* همان دامنه
+       را به Worker می‌فرستد و نیازی به آدرس workers.dev نیست. */
+    try {
+      if (String(location.hostname || '').endsWith('.pages.dev')) return location.origin;
+    } catch (e) { /* غیرمرورگر */ }
     const stored = localStorage.getItem('ds_api_base');
     if (stored) return stored.replace(/\/+$/, '');
     const config = window.DIVAR_API_CONFIG || {};

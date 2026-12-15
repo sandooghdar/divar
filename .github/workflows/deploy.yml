@@ -1,4 +1,4 @@
-name: Deploy Worker
+name: Deploy Worker and Pages
 
 on:
   push:
@@ -21,10 +21,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy with Wrangler
+      - name: Deploy Worker with Wrangler
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: "385bc73e85a73182017df68726439e1e"
           workingDirectory: worker
+          wranglerVersion: "4.173.1"
+
+      # سایت روی Cloudflare Pages بالا می‌آید (مثل پروژه‌های دیگری که برای
+      # اینترنت ایران درست کار می‌کنند) و تابع functions/api/[[path]].js
+      # درخواست‌های /api/* را به Worker اصلی پراکسی می‌کند؛ مرورگر کاربر
+      # دیگر مستقیم با workers.dev روبه‌رو نمی‌شود.
+      - name: Build static site
+        run: |
+          mkdir -p dist
+          cp index.html admin.html listing.html styles.css admin.css api.js app.js listing.js api-config.js dist/
+
+      - name: Deploy Pages with Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: "385bc73e85a73182017df68726439e1e"
+          command: pages deploy dist --project-name divar --branch main
           wranglerVersion: "4.173.1"
