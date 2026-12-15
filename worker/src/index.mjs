@@ -108,27 +108,34 @@ async function readJson(request) {
 
 /* ---------- D1 ---------- */
 
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS ads (
+/* هر دستور جداگانه با prepare اجرا می‌شود؛ exec در D1 متن را خط‌به‌خط
+   می‌شکند و دستور چندخطی را ناقص می‌فرستد (خطای incomplete input). */
+const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS ads (
   id TEXT PRIMARY KEY,
   status TEXT NOT NULL DEFAULT 'pending',
   cat TEXT NOT NULL DEFAULT 'other',
   created INTEGER NOT NULL,
   views INTEGER NOT NULL DEFAULT 0,
   data TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_ads_status ON ads (status, created DESC);
-CREATE TABLE IF NOT EXISTS images (
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_ads_status ON ads (status, created DESC)`,
+  `CREATE TABLE IF NOT EXISTS images (
   id TEXT PRIMARY KEY,
   mime TEXT NOT NULL,
   bytes BLOB NOT NULL,
   created INTEGER NOT NULL
-);
-`;
+)`
+];
 
 async function ensureSchema(env) {
   if (!env.DB) throw new HttpError(500, 'دیتابیس D1 به Worker متصل نیست.');
-  await env.DB.exec(SCHEMA);
+  const stmts = SCHEMA_STATEMENTS.map((sql) => env.DB.prepare(sql));
+  if (typeof env.DB.batch === 'function') {
+    await env.DB.batch(stmts);
+  } else {
+    for (const s of stmts) await s.run();
+  }
 }
 
 function rowToAd(row) {

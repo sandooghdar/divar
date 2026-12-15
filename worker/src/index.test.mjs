@@ -7,6 +7,7 @@ import { handleRequest } from './index.mjs';
 function fakeD1() {
   const tables = { ads: [], images: [] };
   const exec = async () => ({});
+  const batch = async (stmts) => { for (const s of stmts) await s.run(); return stmts.map(() => ({ success: true })); };
   const prepare = (sql) => ({
     bind(...params) { this.params = params; return this; },
     async first() {
@@ -43,7 +44,7 @@ function fakeD1() {
       return { success: true };
     }
   });
-  return { exec, prepare, _tables: tables };
+  return { exec, batch, prepare, _tables: tables };
 }
 
 /* ---------- ساختگی KV ---------- */
