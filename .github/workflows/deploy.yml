@@ -43,5 +43,5 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: "385bc73e85a73182017df68726439e1e"
-          command: pages deploy dist --project-name divar --branch main
+          command: pages deploy dist --project-name divar-shahr --branch main
           wranglerVersion: "4.173.1"
